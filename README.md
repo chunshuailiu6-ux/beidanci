@@ -2,6 +2,15 @@
 
 > 数据目录：`D:\beidanci`
 > 来源：`2027考研英语红宝书-不背单词版.pdf`（328 页 / 6550 词，文字版 PDF，非扫描件）
+> 仓库：<https://github.com/chunshuailiu6-ux/beidanci>（分支 `main`）
+
+## 仓库说明
+
+- 本目录就是仓库工作区，`git push` / `git pull` 直接对上面这个地址。
+- **本机推送要走代理**（仓库局部配置已设好）：`http.proxy = http://127.0.0.1:7890`，即 Clash 的端口；换机器后如果 `git push` 卡住，执行
+  `git config http.proxy http://127.0.0.1:7890` 再推。
+- 不入库的东西（见 `.gitignore`）：`app/android/**/build/`、`.gradle/`、`*.bak`、`__pycache__`、临时文件，以及原始 PDF（版权 + 体积）。
+- ⚠️ 仓库里有 `app/android/app/beidanci.jks`（签名钥匙，口令 `beidanci`）和红宝书释义数据。**建议把仓库设为 Private**；如果保持公开，任何人都能用这把钥匙签出能覆盖安装你手机的 APK，释义数据也属于版权内容。
 
 ## 目录结构
 
