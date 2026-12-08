@@ -226,12 +226,17 @@ h1, h2, h3, p { margin: 0; }
 .wquick {
   flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
   width: 30px; min-height: 34px; margin: -7px 1px 0 0; padding: 0;
-  border: 0; background: none; color: var(--ink-3);
-  transition: color .2s, transform .2s;
+  border: 0; background: none;
 }
-.wquick svg { width: 18px; height: 18px; display: block; }
-.wquick.on { color: var(--jade); }
-.wquick:active { transform: scale(.86); }
+/* 空心圈 → 点一下变实心：学会的标记 */
+.wq-dot {
+  width: 15px; height: 15px; border-radius: 50%; box-sizing: border-box;
+  border: 1.5px solid var(--ink-3); background: transparent;
+  transition: background .18s, border-color .18s, transform .18s var(--ease);
+}
+.wquick.on .wq-dot { background: var(--jade); border-color: var(--jade); }
+.wquick:active .wq-dot { transform: scale(.78); }
+.wquick.on:active .wq-dot { transform: scale(.9); }
 
 /* 展开详情 ---------------------------------------------------------------- */
 .wdetail { height: 0; overflow: hidden; transition: height .3s var(--ease); }

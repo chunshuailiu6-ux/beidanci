@@ -409,8 +409,8 @@
       + (ph ? '<span class="wph">' + esc(ph) + '</span>' : '') + '</div>'
       + '<div class="wdef">' + esc(D.meaning(w)) + '</div>'
       + '</div>'
-      + '<button class="wquick' + (done ? ' on' : '') + '" data-act="quick-done" data-idx="' + idx + '" aria-label="标记为学会">'
-      + SVG.check + '</button>'
+      + '<button class="wquick' + (done ? ' on' : '') + '" data-act="quick-done" data-idx="' + idx
+      + '" aria-label="' + (done ? '取消学会标记' : '标记为学会') + '"><span class="wq-dot"></span></button>'
       + '<button class="wstar' + (cnt ? ' on' : '') + '" data-act="fav" data-idx="' + idx + '" aria-label="收藏">'
       + starSVG(cnt > 0) + '<span class="cnt">' + (cnt || '') + '</span></button>'
       + '</div>'

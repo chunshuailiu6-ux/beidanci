@@ -1,239 +1,159 @@
-# 27 考研红宝书词库
+# 背单词 · Android 离线版
 
-> 数据目录：`D:\beidanci`
-> 来源：`2027考研英语红宝书-不背单词版.pdf`（328 页 / 6550 词，文字版 PDF，非扫描件）
-> 仓库：<https://github.com/chunshuailiu6-ux/beidanci>（分支 `main`）
+用 `hongbaoshu_2027_full.json`（2027 考研英语红宝书，6549 词 / 95 单元）做的手机背单词 App。
+单 Activity + WebView 壳，页面、字体、数据全部打包进 APK，**不联网、不申请任何运行时权限**。
 
-## 仓库说明
-
-- 本目录就是仓库工作区，`git push` / `git pull` 直接对上面这个地址。
-- **本机推送要走代理**（仓库局部配置已设好）：`http.proxy = http://127.0.0.1:7890`，即 Clash 的端口；换机器后如果 `git push` 卡住，执行
-  `git config http.proxy http://127.0.0.1:7890` 再推。
-- 不入库的东西（见 `.gitignore`）：`app/android/**/build/`、`.gradle/`、`*.bak`、`__pycache__`、临时文件，以及原始 PDF（版权 + 体积）。
-- ⚠️ 仓库里有 `app/android/app/beidanci.jks`（签名钥匙，口令 `beidanci`）和红宝书释义数据。**建议把仓库设为 Private**；如果保持公开，任何人都能用这把钥匙签出能覆盖安装你手机的 APK，释义数据也属于版权内容。
-
-## 目录结构
-
-```
-D:\beidanci\
-├── 2027考研英语红宝书-不背单词版.pdf   原始 PDF
-├── words_2027.db                      SQLite：6549 词 + FTS5 全文检索 + review 复习表
-├── hongbaoshu_2027_core.json          5464 条核心词（必考 + 基础 + 简单基础）
-├── hongbaoshu_2027_full.json          6549 条全量
-├── words_2027_light.json              739 KB 精简版（i/w/m/p/g）
-├── words_2027.csv                     表格版
-├── pdf_words.json                     PDF 直抽的原始结构（index/word/senses/page）
-├── diff_words.json                    与开源词库的词表差异
-├── hongbaoshu_full.json               开源词库（合并时补音标/词源）
-├── README.md
-└── scripts\
-    ├── extract_pdf.py                 PDF → pdf_words.json
-    └── merge_pdf.py                   合并音标/词源 → JSON / CSV / SQLite
-```
-
-## 重新生成
-
-```bash
-cd D:\beidanci\scripts
-python extract_pdf.py     # 从 PDF 抽取（约 10 秒）
-python merge_pdf.py       # 合并并生成全部数据文件
-```
+安装包：`dist/beidanci-1.3.apk`（0.52 MB，已签名，包名 `com.beidanci.app`，支持 Android 7.0+）
 
 ---
 
+## 一、装到手机上
 
-给背单词 App 用的离线词库，已按板块、单元切好，并附带释义、词源（记忆法）、音标、常用搭配、例句。
+1. 把 `dist/beidanci-1.3.apk` 传到手机（微信文件传输 / USB / 网盘都行）。
+2. 在文件管理器里点开它，按提示允许「安装未知应用」。
+3. 装完桌面图标叫「背单词」，红底白字「红」印章。
 
-## 数据来源
+升级时直接覆盖安装即可（同一个签名密钥），**不要装 debug 包**（签名不同，会提示冲突，需要先卸载）。
 
-| 来源 | 用途 | 许可 |
-|---|---|---|
-| [Faust-cloud/kaoyan-vocab](https://github.com/Faust-cloud/kaoyan-vocab) | 词表划分（必考/基础/简单基础/超纲）、释义、词源、搭配、例句 | MIT |
-| [Kaiyiwing/qwerty-learner](https://github.com/Kaiyiwing/qwerty-learner) `public/dicts/2025KaoYanHongBaoShu.json`、`hongbaoshu-2026.json` | 英/美音标 | MIT |
+## 二、做了什么
 
-两处均按 MIT 发布，可自由使用、修改、分发。**注意**：释义与词源属于对原书内容的改写/整理，个人自用没有问题；若要上架应用商店，建议改为自写释义，或改用 ECDICT（MIT）+ 官方考研大纲词表。
+### 1. 一屏多个词，像词表一样翻
 
-## 统计
+- 每页 10 / 20 / 30 / 50 个词（默认 20），底部「‹ 2／5 页 ›」翻页，也支持左右滑动和键盘方向键。
+- 每行：页边序号（本单元第几个）｜单词 + 音标 + 收藏星标｜词性与释义摘要。
+- 按「必考词 / 基础词 / 简单基础词 / 超纲词」分组，组内按 Unit 1…N 排列，顶部可切换单元。
+  每个板块末尾有一个「补充词」单元（超纲词则是按 A..Y 字母分单元），放上游词表没收录、按页投票归回来的词。
+- 点任意一行原地展开详情：音标（英/美）、完整释义、词源拆词、例句+译文、同义替换、易错提示、出处（红宝书序号 · 单元）。
+- **不用展开就能标「学会」**：每行右侧有个对勾按钮，点一下即记为「认识」（绿色实心），再点一下撤销；同时头部「已学 N / M」和进度条立刻刷新，不整页重绘，滚动位置和展开状态都不丢。
+- 三个记忆标记「不认识 / 模糊 / 认识」，按 1→2→4→7→15→30→60→120 天排复习；筛选项可在「全部 / 未学 / 待复习 / 已掌握」之间切。
+  头部「已学」按「过没过去一遍」算（任何档位都算已学）；「已掌握」只算「认识且复习间隔已到 15 天以上」，「我的」里单列。
+- 搜索：输入英文或中文释义都能搜（精确 → 前缀 → 释义包含）。
+
+### 2. 单词本：一个词可以同时属于多个本
+
+- 每行的星标点开是「收藏到单词本」弹层，列出所有本并带勾选状态；**可以同时勾多个本**，也可以当场「＋ 新建单词本并收藏」。
+- 「被收藏次数」= 这个词当前在几个本里。星标上的数字、弹层标题、单词本详情页的「累计被收藏 N 次」都是同一个口径。
+- 单词本页：卡片显示「N 词」，可新建 / 改名 / 删除；本内详情可「开始背这本」直接把该本当背诵源。
+- 删除单词本只删「这个词在这个本里」这层关系，**学习进度一条不动**：确认框会写明「N 个词离开本子，其中 M 个只在这个本里会从『已收藏』消失」，删完 5 秒内可点提示条上的「撤销」整本恢复（含成员与顺序）。
+- 默认两个本：生词本、难词。
+
+### 3. 数据备份（换包不丢）
+
+- **「我的 → 数据」**：导出 / 恢复 / 每天自动备份开关。
+- 导出三种方式：存到「下载/beidanci/*.json」、分享到微信或网盘、复制 JSON。备份内容是 `state.json` 全文（收藏、单词本、每个词的复习档位与间隔、页码、设置）。
+- 恢复三种来源：选择备份文件（系统文件选择器，直接落在 `下载/beidanci`）、本机备份列表、剪贴板。
+- 自动备份：有数据时每天一份，每个 tag 只留最近 6 份。
+- **升级安装不会丢数据**：同签名的 APK 直接覆盖安装（点开新包安装，或 `adb install -r`），`files/state.json` 原样保留。只有**卸载**才会清掉。
+- 真的卸载了也能救：文件在「下载/beidanci」里不会被删。但 Android 11+ 的分区存储不允许新安装的包读旧包写的文件，所以恢复时要用「选择备份文件」手动选一次（系统会授权）；或者卸载前先「复制 JSON／分享出去」，重装后从剪贴板／文件恢复。
+- 换手机同理：把 `beidanci/*.json` 拷到新手机，装 App 后「恢复 → 选择备份文件」。
+- 各种丢失场景的现象 / 原因 / 急救办法：[docs/数据丢失与恢复.md](docs/数据丢失与恢复.md)
+
+### 4. 其它
+
+- 浅色 / 深色 / 跟随系统，字号 0.92 / 1 / 1.1 三档，英音 / 美音切换。
+- 点「朗读发音」走系统 TTS；标记与收藏有轻微震动反馈。
+- 状态（收藏、标记、复习进度、页码、设置）写在 App 私有目录 `files/state.json`，冷启动完整恢复；返回键优先关弹层/回上一页，不直接退出。
+
+## 三、目录结构
 
 ```
-必考词      1823
-基础词      2434
-简单基础词  1180
-超纲词      1030
-─────────────────
-合计        6467
-
-必考 + 基础               = 4257   → hongbaoshu_essential.json
-必考 + 基础 + 简单基础     = 5437   → hongbaoshu_5600.json  ← 这就是你说的"5600 词"
+app/
+├── www/                      ← 前端（会被整个打进 APK 的 assets）
+│   ├── index.html
+│   ├── css/app.css           宣纸词典风格：纸底、墨色、朱砂印章红、发丝分隔线
+│   ├── js/dict.js            词典索引：分组/单元/搜索/字段访问
+│   ├── js/store.js           状态层：收藏(多本)、记忆排期、设置、防抖落盘
+│   ├── js/app.js             视图与交互：列表/详情/单词本/搜索/我的
+│   ├── data/words.js         生成物：window.__DICT__ = {g,u,w}
+│   └── fonts/                Instrument Serif（词头衬线，含斜体）
+├── android/                  ← Gradle 工程（AGP 8.13.1 / Gradle 8.13 / JDK 21）
+│   └── app/src/main/
+│       ├── java/com/beidanci/app/MainActivity.java   WebView 壳 + 原生桥
+│       ├── AndroidManifest.xml
+│       └── res/              图标、主题（浅/深两套）、文案
+├── tools/                    ← 数据生成 + 验证脚本
+├── dist/beidanci-1.3.apk     ← 成品
+└── dist/preview-*.png        ← 预览图
 ```
 
-关于 5600：红宝书 2027 版的"必备 + 基础"其实就是**必考词 + 基础词 + 简单基础词**，这版数据算下来 5437 条，和 5600 的说法吻合。只取"必考 + 基础"是 4257 条（`hongbaoshu_essential.json`）。
+## 四、技术栈
 
-音标覆盖 6302 / 6467，带例句的重点词 87 个（上游仍在补，`extra.js` 里有多少就带多少）。
+没有框架、没有后端、没有 npm 构建步骤，整个 App 就是「一个 Java 壳 + 一叠离线网页」。
 
-## 文件清单
+| 层 | 技术 | 版本 / 体量 | 干什么 |
+| --- | --- | --- | --- |
+| 词库管道 | Python 3 + PyMuPDF + OpenCC | 标准库为主 | 从文字版 PDF 抽词条 → 清洗简繁 → 生成 JSON / SQLite / `words.js` |
+| 词库索引 | SQLite + FTS5 | `words_2027.db` 1.7 MB，6549 行 + 全文索引 | 桌面端写作、检索、复习表（`words` / `words_fts` / `review`） |
+| 客户端外壳 | Java（单 Activity，628 行） | compileSdk 35 / minSdk 24 / targetSdk 34 | 建 WebView、注册 JS 桥、管 TTS/震动/系统栏/文件选择 |
+| UI | 原生 HTML + CSS + ES5 JS | `app.js` 50 KB、`store.js` 11 KB、`dict.js` 4 KB、`app.css` 22 KB | 列表/展开/单词本/搜索/我的，全部手写 |
+| 词库载体 | `window.__DICT__` 全局变量 | `words.js` 1.3 MB | 免 `fetch`（`file://` 下跨域会挂），启动时一次解析 |
+| 持久化 | 原生 JSON 文件 + `@JavascriptInterface` | `files/state.json` | 收藏/进度/设置；不依赖 localStorage，卸载前可被备份桥直接读走 |
+| 备份通道 | MediaStore + SAF + 剪贴板 | Android 10+ | 导出到 `下载/beidanci`、系统选择器回读、跨重装搬运 |
+| 字体 | Instrument Serif（自带 TTF） | 2 个文件 138 KB | 英文词头/标题；中文走系统宋体栈 |
+| 构建 | Gradle 8.13 + AGP 8.13.1 + JDK 21（source 17） | 无 wrapper，`minifyEnabled false` | 打出 0.52 MB 的 release APK，`beidanci.jks` 签名 |
+| 验证 | Playwright（Chromium）+ 自写 CDP 客户端 + Pillow + adb | 桌面 + 真机 | 几何/对比度断言、真实触摸、像素统计——不靠肉眼看图 |
 
-| 文件 | 内容 |
-|---|---|
-| **`words.db`** | SQLite，`words` 表 + `review` 表（含 SRS 字段），App 可直接拷进 assets |
-| **`words_light.json`** | 414 KB 精简版（`i/w/m/p/g`），用于首屏快速加载 |
-| **`hongbaoshu_5600.json`** | 5437 条核心词，字段最全 |
-| `hongbaoshu_essential.json` | 4257 条（必考 + 基础） |
-| `hongbaoshu_beyond.json` | 1030 条超纲词，备用/冲刺 |
-| `hongbaoshu_full.json` | 6467 条全量 |
-| `words.csv` | Excel/表格用（UTF-8 BOM） |
-| `units.json` / `extra.json` | 中间产物：按单元分组的原始结构、重点词补充数据 |
-| `raw/` | 上游原始 JS 词书（65 个文件） |
-| `extract.js` / `build.py` | 可复现的构建脚本（Node 求值 JS → Python 组装） |
+几个刻意的选择：
 
-## 字段说明
+- **不引 AndroidX / Compose / Kotlin**：APK 0.52 MB，冷启动快，改样式只改 CSS。
+- **状态不放 localStorage**：原生文件才能被备份桥整份导出，也避免「清 WebView 数据」误伤。
+- **词库编译成 JS 而不是 JSON**：`file://` 下没有服务端，`fetch` 会被同源策略拦住。
+- **验证面向机器**：DOM 几何与对比度用数值断言，真机用 CDP 发 `Input.dispatchTouchEvent`，截图只做像素统计。
 
-| 字段 | 含义 | 示例 |
-|---|---|---|
-| `word` | 词条（原书写法，可能含同根合并） | `able / ability` |
-| `headword` | 拼写/排序用的主词 | `able` |
-| `variants` | 同条目的其它词形 | `["ability"]` |
-| `meaning` | 释义（带词性） | `v. 放弃;抛弃` |
-| `ukphone` / `usphone` | 英/美音标 | `əˈbændən` |
-| `group` | 中文板块名 | `必考词` |
-| `group_en` | 板块（英文键） | `essential` / `basic` / `simple` / `beyond` |
-| `unit` / `unit_id` | 单元 | `Unit 6` / `u6` |
-| `section` | 词根分组（记忆线索） | `ab- 和 able` |
-| `origin` | 词源/构词 | `古法语 a bandon(交给别人处置)← ban(号令)` |
-| `note` | 易混/关联提示 | `ban 就是 Unit 4 的禁止` |
-| `syn` | 同义替换 | `give up · desert · drop` |
-| `senses` | 常用搭配 | `["abandon a plan 放弃计划", "with abandon 放纵地"]` |
-| `ex` / `exZh` | 例句 / 译文 | `The project was abandoned due to lack of funding.` |
-| `tip` | 易错提醒 | `阅读里几乎都是"欣然接受"` |
+## 五、数据从哪来
 
-## App 集成建议
-
-**表结构**（`words.db` 里已建好）：
-
-```sql
-CREATE TABLE words(
-  id INTEGER PRIMARY KEY, word TEXT NOT NULL UNIQUE, meaning TEXT,
-  ukphone TEXT, usphone TEXT, "group" TEXT, unit TEXT,
-  origin TEXT, note TEXT, syn TEXT, ex TEXT, exZh TEXT, tip TEXT);
-
-CREATE TABLE review(
-  word_id INTEGER PRIMARY KEY REFERENCES words(id),
-  state INTEGER DEFAULT 0,      -- 0 新词 1 学习中 2 复习中 3 已掌握
-  ease REAL DEFAULT 2.5,        -- FSRS/SM-2 难度因子
-  interval_days INTEGER DEFAULT 0,
-  reps INTEGER DEFAULT 0, lapses INTEGER DEFAULT 0,
-  due TEXT, last_review TEXT);
-```
-
-**取词逻辑**：
-
-```sql
--- 今日新词（按板块+单元顺序，跳过已学）
-SELECT w.* FROM words w LEFT JOIN review r ON r.word_id = w.id
-WHERE r.word_id IS NULL AND w."group" = '必考词'
-ORDER BY w.id LIMIT 20;
-
--- 今日到期复习
-SELECT w.*, r.* FROM review r JOIN words w ON w.id = r.word_id
-WHERE r.due <= date('now') ORDER BY r.due LIMIT 200;
-```
-
-**其它实现要点**
-
-- 发音：不打包音频，用系统 TTS（Flutter `flutter_tts` / RN `react-native-tts`）读 `word`，省 500 MB 体积；需要真人音就按 `word` 拼有道/剑桥的音频 URL。
-- 分组学习：`unit` 已按书的分册切好（必考 26 个单元、基础 30 个、简单基础 15 个），可直接做"每天一单元"。
-- 间隔重复：`review` 表已留 FSRS 字段；新词 20/天 + 复习不限量的组合最稳。
-- 词源/词根字段（`origin` + `section`）是这个库最大的差异化优势，建议在卡片背面做成"拆词记忆"，比纯释义更容易记住。
-
-## 重新生成
+`hongbaoshu_2027_full.json` → `tools/build_data.py` → `www/data/words.js`
 
 ```bash
-node extract.js raw .          # 求值 65 个 JS 词书 → units.json / extra.json
-python build.py                # 组装 → JSON / CSV / SQLite
+python tools/build_data.py
+# 6549 词 / 95 单元 / senses 6549 / origin 6126  → 1.28 MB
 ```
 
----
+字段固定顺序（省体积）：`[index, word, meaning, uk, us, groupIdx, unitIdx, origin, note, syn, ex, exZh, tip, senses[], pos[]]`。
 
-# 附：2027 红宝书 PDF 抽取版（权威词表）
+注意：原书序号**不按单元顺序**排（必考词 Unit 1 是 134–216，Unit 2 从 1 开始），所以列表左边的页边序号用「本单元第几个」，原书序号放在展开详情的「出处」里。
 
-用户提供的 `2027考研英语红宝书-不背单词版.pdf`（328 页、15.6 MB、共 6550 词）已完整抽取，
-并与上面的开源词库合并。
+## 六、重新构建
 
-## 抽取方式
-
-- 版面：左右两栏，左栏 `序号 单词`，右栏 `序号 释义`；
-- 工具：PyMuPDF 按文本块 + 坐标切栏，按序号配对；
-- 长释义的序号标签会单独成块（如 `'58\n'`），用 pending 逻辑并入；
-- 字符归一化：康熙部首 / CJK 部首（`⾹`→`香`、`⽬`→`目`）+ OpenCC 繁体转简体（`账戶`→`账户`）；
-- 跨行连字符修正（`air- conditioning` → `air-conditioning`）。
-
-## 结果
-
-```
-PDF 原始词条        6550
-去掉完全重复         6549   （仅 passerby，其余 March/march、May/may 为同形异义，保留）
-缺释义               0
-异常配对             0
-序号连续性           1–6550 连续
-与开源库匹配        6126  (93.5%)  → 拿到音标/词源/例句
-带音标              5926
-带词根词源          6126
-带例句                50
-核心（必考+基础+简单基础） 5464
+```powershell
+$env:JAVA_HOME='D:\android-jdk21\jdk-21.0.13.1+2'
+$env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
+& 'C:\Users\29120\.gradle\wrapper\dists\gradle-8.13-all\54h0s9kvb6g2sinako7ub77ku\gradle-8.13\bin\gradle.bat' `
+  -p 'D:\beidanci\app\android' assembleRelease --no-daemon --console=plain
 ```
 
-## 新增文件
+产物：`android/app/build/outputs/apk/release/app-release.apk`，复制到 `dist/beidanci-1.3.apk`。
 
-| 文件 | 内容 |
-|---|---|
-| **`words_2027.db`** | SQLite，6549 条 + `review` 表 + **FTS5 全文检索**，1.7 MB |
-| **`hongbaoshu_2027_core.json`** | 5464 条核心词（必考+基础+简单基础），2.4 MB |
-| **`words_2027_light.json`** | 739 KB 精简版（`i/w/m/p/g`） |
-| `hongbaoshu_2027_full.json` | 6549 条全量，2.9 MB |
-| `words_2027.csv` | 表格版 |
-| `diff_words.json` | 与开源库的词表差异（PDF 独有 622 / 开源库独有 418） |
-| `pdf_words.json` | PDF 直抽的原始结构（index / word / senses / page） |
-| `extract_pdf.py` / `merge_pdf.py` | 可复现的抽取与合并脚本 |
+- 签名：`android/app/beidanci.jks`，别名/库口令/密钥口令都是 `beidanci`（12000 天）。**换密钥会导致覆盖安装失败**，务必留着。
+- `targetSdk 34`：这样 Android 15 不会强制边到边，状态栏/导航栏颜色由原生 `applyChrome()` 显式跟随主题，观感最稳。
+- 改前端（`www/`）后重新 `assembleRelease` 即可，assets 直接映射到 `www/`。
 
-## 统计（按板块）
+## 七、验证脚本（都不需要看图）
 
-```
-必考词      1856
-基础词      2482   （含 补充词 50）
-简单基础词  1199   （含 补充词 23）
-超纲词      1012   （已按首字母归回 A..Y）
-──────────────
-合计        6549
-```
+| 脚本 | 作用 |
+| --- | --- |
+| `tools/ui_check.py` | Playwright 走一遍主要流程并截图 |
+| `tools/ui_audit.py` | 几何/溢出/对比度审计（含 WCAG 对比度计算） |
+| `tools/ui_audit2.py` | 第二轮交互审计（收藏、单词本改名删除、空态、长名字） |
+| `tools/device_check.py` | 真机/模拟器端到端：装包 → CDP 驱动 30+ 断言 → 截图像素分析 → 冷启持久化 |
+| `tools/device_quick.py` | 真机触摸验证一键「学会」+ 进度条热更新 + 撤销 + 冷启保持 |
+| `tools/audit_quick.py` | 浏览器端同项验证（含 390×844 与 288×519 小屏、图标对比度、行高不撑大） |
+| `tools/device_groups.py` | 真机确认板块/补充词单元可进入、标题不错位 |
+| `tools/verify_groups.py` | 浏览器端板块与补充词回归（四个板块标题逐个核对） |
+| `tools/audit_delbook.py` | 删本语义回归：进度不动、次数递减、撤销整本还原（含顺序）、落盘 |
+| `tools/device_delbook.py` | 真机删本 + 撤销按钮真实触摸，冷启动后仍还原 |
+| `tools/audit_backup.py` | 浏览器端备份往返：导出 → 清空 → 恢复 → 刷新后仍在，含坏数据拒绝 |
+| `tools/device_backup.py` | 真机备份：写进下载 → 剪贴板 → 卸载重装 → 恢复；并验证「就地升级保数据」 |
+| `tools/shot_me.py` | 给「我的 · 数据」拍预览图 |
+| `tools/detail_dump.py` | 打印展开卡片的各个内容块，确认详情完整 |
+| `tools/previews.py` | 生成 `dist/preview-*.png` |
+| `tools/ascii_map.py` | 把截图降成字符图，方便无图像输入时判断排版 |
+| `tools/cdp.py` | 极简 stdlib WebSocket/CDP 客户端 |
 
-### 上一版里那 423 个「未标注」是怎么来的、怎么修掉的
+浏览器侧要先起静态服务：`python -m http.server 8765 --directory app/www`，脚本访问 `http://127.0.0.1:8765`。
 
-板块/单元来自上游 [Faust-cloud/kaoyan-vocab](https://github.com/Faust-cloud/kaoyan-vocab) 的 6467 条词表，
-合并时以 PDF 的词为基准、按词形去上游查板块，**查不到就留空**。两边词表不是一个版本：
+## 八、已知情况
 
-- PDF 独有 427 条（`diff_words.json` 的 `pdf_only`），上游独有 674 条
-- 上游把同根词合成一条（`able / ability`、`a / an`），PDF 里是独立条目 —— 分词粒度不同
-- PDF 有若干页是按字母序编的补充页（如 p162：bind→biology→bit→bite→bitter→bizarre→coherent→…），
-  上游按 Unit 编排，整页对不上，所以 p161/162/163、p280/282 这几页几乎整页空
-
-**回填办法**（`app/tools/backfill_groups.py`）：按「同页其他词的板块」投票判定，留一法验证准确率
-**99.79%**（6112/6125）；单元不乱猜（只有 93%），统一放进该组末尾的「补充词」单元。
-例外是超纲词按 A..Y 字母分单元，补充页本身就是字母序的，直接归回对应字母单元。
-p162 整页没有同页证据的 20 个词，按阅读顺序归给紧随其后的「基础词」。
-
-回填后 `words_2027.db` / `words_2027.csv` 已用 `app/tools/sync_db.py` 同步（0 个空板块）。
-原始文件备份在 `hongbaoshu_2027_full.json.bak`、`words_2027.db.bak`。
-
-## 手机 App
-
-`app/` 是配套的安卓离线 App（单 Activity + WebView，词库由本目录的 JSON 生成）：
-安装包 `app/dist/beidanci-1.2.apk`，功能与构建说明见 [app/README.md](app/README.md)。
-
-学习数据只存在手机里（`files/state.json`）：**覆盖安装（同签名）不会丢，卸载才会丢**。
-App 里「我的 → 数据」可以导出备份到 `下载/beidanci/*.json`、分享出去或复制 JSON，
-并有每天自动备份；换包/换手机后从那里恢复即可。
-
-## 版权
-
-PDF 的释义来自该书的导出排版（元数据作者为「不背单词App」），**个人背诵、自用 App 没问题**；
-对外发布或上架需自行重写释义，或改用官方大纲词表 + ECDICT。
+- 车机镜像（`Car on x86_64`）的 SystemUI 把状态栏/导航栏画成不透明黑带，系统设置页也一样，属于镜像特性；真机上系统栏会跟页面同色。
+- 该镜像上 `adb shell pm clear` 是空操作（清完数据还在），所以 `device_check.py` 改用 App 内的 `Store.reset()` + 重新加载来重置。
+- 红宝书释义仅限个人学习使用；如果要发布，请替换释义等版权内容。

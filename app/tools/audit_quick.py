@@ -110,16 +110,24 @@ with sync_playwright() as p:
                 return Math.round((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) * 100) / 100;
             };
             const rows = [...document.querySelectorAll('.wrow')];
-            const idle = rows[5].querySelector('.wquick');
-            const on = rows[0].querySelector('.wquick');
+            const idle = rows[5].querySelector('.wq-dot');
+            const on = rows[0].querySelector('.wq-dot');
             const bg = getComputedStyle(document.body).backgroundColor;
-            return {idle: ratio(getComputedStyle(idle).color, bg),
-                    on: ratio(getComputedStyle(on).color, bg),
+            const cs0 = getComputedStyle(idle), cs1 = getComputedStyle(on);
+            return {idle: ratio(cs0.borderTopColor, bg),
+                    on: ratio(cs1.backgroundColor, bg),
+                    idleRing: cs0.borderTopColor, onFill: cs1.backgroundColor,
+                    idleBg: cs0.backgroundColor, ring: cs0.borderTopWidth,
+                    size: [cs0.width, cs0.height],
                     cls0: on.className, cls5: idle.className};
         }""")
         print('   对比度:', con)
-        check('%s 未选图标 >=3:1' % tag, con['idle'] >= 3.0, con['idle'])
-        check('%s 已选图标 >=3:1' % tag, con['on'] >= 3.0, con['on'])
+        check('%s 未选空心圈 >=3:1' % tag, con['idle'] >= 3.0, con['idle'])
+        check('%s 已选实心 >=3:1' % tag, con['on'] >= 3.0, con['on'])
+        check('%s 未选是空心（无填充）' % tag, con['idleBg'] in ('rgba(0, 0, 0, 0)', 'transparent'), con['idleBg'])
+        check('%s 圆圈 15px 圆环' % tag, con['size'] == ['15px', '15px'] and 1.0 <= float(con['ring'][:-2]) <= 2.0,
+              (con['size'], con['ring']))
+        check('%s 选中后填色' % tag, con['onFill'] != con['idleBg'] and 'rgb' in con['onFill'], con['onFill'])
 
         # 刷新后保持
         pg.reload()
