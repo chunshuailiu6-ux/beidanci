@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""验证：列表页一键「学会」+ 进度条即时更新"""
+"""验证：点整行 = 学会（不展开）；右下角「展开」按钮单独管展开；进度条即时更新"""
 import json
 import sys
 
@@ -17,19 +17,23 @@ def check(name, ok, detail=''):
 
 
 def head(pg):
-    return pg.evaluate("""() => ({
-        counts: document.querySelector('.hd-meta .counts').textContent.trim(),
-        learned: document.querySelector('.hd-meta .counts b').textContent,
-        barW: document.querySelector('.hd-meta .bar > i').style.width,
-        barPx: Math.round(document.querySelector('.hd-meta .bar > i').getBoundingClientRect().width),
-        rowOpen: document.querySelector('.wrow').classList.contains('open'),
-        quickOn: document.querySelector('.wrow .wquick').classList.contains('on'),
-        rowDone: document.querySelector('.wrow').classList.contains('done'),
-        quickW: Math.round(document.querySelector('.wrow .wquick').getBoundingClientRect().width),
-        quickH: Math.round(document.querySelector('.wrow .wquick').getBoundingClientRect().height),
-        docW: document.documentElement.scrollWidth,
-        iw: innerWidth
-    })""")
+    return pg.evaluate("""() => {
+        const r = document.querySelector('.wrow');
+        return {
+            counts: document.querySelector('.hd-meta .counts').textContent.trim(),
+            learned: document.querySelector('.hd-meta .counts b').textContent,
+            barW: document.querySelector('.hd-meta .bar > i').style.width,
+            barPx: Math.round(document.querySelector('.hd-meta .bar > i').getBoundingClientRect().width),
+            rowOpen: r.classList.contains('open'),
+            dotOn: r.querySelector('.wq-dot').classList.contains('on'),
+            rowDone: r.classList.contains('done'),
+            chip: r.querySelector('.wexp').textContent.trim(),
+            rowW: Math.round(r.querySelector('.wmain').getBoundingClientRect().width),
+            rowH: Math.round(r.querySelector('.wmain').getBoundingClientRect().height),
+            docW: document.documentElement.scrollWidth,
+            iw: innerWidth
+        };
+    }""")
 
 
 with sync_playwright() as p:
@@ -41,63 +45,115 @@ with sync_playwright() as p:
         pg.evaluate("() => { localStorage.clear(); }")
         pg.reload()
         pg.wait_for_timeout(900)
-        pg.evaluate("""() => { window.Store.reset(); window.Store.set({theme:'light', perPage:20}); document.querySelector('.tab[data-tab=\"study\"]').click(); location.reload(); }""")
+        pg.evaluate("""() => { window.Store.reset(); window.Store.set({theme:'light', perPage:20}); document.querySelector('.tab[data-tab="study"]').click(); location.reload(); }""")
         pg.wait_for_timeout(1200)
 
         h0 = head(pg)
         print('   初始:', json.dumps(h0, ensure_ascii=False))
         check('%s 无横向溢出' % tag, h0['docW'] <= h0['iw'] + 1, (h0['docW'], h0['iw']))
-        check('%s 按钮可点' % tag, h0['quickW'] >= 28 and h0['quickH'] >= 32, (h0['quickW'], h0['quickH']))
-        check('%s 初始未学' % tag, h0['learned'] == '0' and not h0['quickOn'], h0['counts'])
+        check('%s 整行可点（>=44 高）' % tag, h0['rowW'] >= 240 and h0['rowH'] >= 44, (h0['rowW'], h0['rowH']))
+        check('%s 初始未学' % tag, h0['learned'] == '0' and not h0['dotOn'], h0['counts'])
+        check('%s 按钮写着「展开」' % tag, h0['chip'] == '展开', h0['chip'])
 
-        # 一键学会（不展开）
-        pg.locator('.wrow .wquick').first.click()
+        # 点整行 → 学会，且不展开
+        pg.locator('.wrow .wmain').first.click()
         pg.wait_for_timeout(500)
         h1 = head(pg)
-        print('   点学会:', json.dumps(h1, ensure_ascii=False))
-        check('%s 没有展开' % tag, not h1['rowOpen'], h1['rowOpen'])
-        check('%s 按钮变已选' % tag, h1['quickOn'], h1['quickOn'])
+        print('   点整行:', json.dumps(h1, ensure_ascii=False))
+        check('%s 点整行没有展开' % tag, not h1['rowOpen'], h1['rowOpen'])
+        check('%s 圆圈变实心' % tag, h1['dotOn'], h1['dotOn'])
         check('%s 行变已学' % tag, h1['rowDone'], h1['rowDone'])
         check('%s 进度数字 +1' % tag, h1['learned'] == '1', h1['counts'])
         check('%s 进度条前进' % tag, h1['barW'] != '' and int(h1['barPx']) > 0, (h1['barW'], h1['barPx']))
 
-        # 再点一下取消
-        pg.locator('.wrow .wquick').first.click()
+        # 再点一下撤销
+        pg.locator('.wrow .wmain').first.click()
         pg.wait_for_timeout(500)
         h2 = head(pg)
-        print('   再点取消:', json.dumps(h2, ensure_ascii=False))
-        check('%s 取消后回到 0' % tag, h2['learned'] == '0' and not h2['quickOn'], h2['counts'])
+        check('%s 再点撤销回 0' % tag, h2['learned'] == '0' and not h2['dotOn'], h2['counts'])
 
-        # 连续点几个，看进度递增
-        for i in range(3):
-            pg.locator('.wrow .wquick').nth(i).click()
-            pg.wait_for_timeout(280)
+        # 「展开」按钮：展开 / 收起，且不改变学习状态
+        pg.locator('.wrow .wexp').first.click()
+        pg.wait_for_timeout(650)
         h3 = head(pg)
-        check('%s 连点 3 个 → 已学 3' % tag, h3['learned'] == '3', h3['counts'])
+        print('   点展开:', json.dumps(h3, ensure_ascii=False))
+        check('%s 展开了详情' % tag, h3['rowOpen'], h3['rowOpen'])
+        check('%s 按钮变「收起」' % tag, h3['chip'] == '收起', h3['chip'])
+        check('%s 展开不算学会' % tag, h3['learned'] == '0', h3['counts'])
+        detail_h = pg.evaluate("""() => Math.round(document.querySelector('.wrow .wdetail').getBoundingClientRect().height)""")
+        check('%s 详情有高度' % tag, detail_h > 60, detail_h)
+        pg.locator('.wrow .wexp').first.click()
+        pg.wait_for_timeout(650)
+        h4 = head(pg)
+        check('%s 再点收起' % tag, not h4['rowOpen'] and h4['chip'] == '展开', (h4['rowOpen'], h4['chip']))
 
-        # 展开面板里的标记也要更新进度（换一个还没碰过的词：已学=过了一遍，任何档位都算）
+        # 星标不该触发学会
+        pg.locator('.wrow .wstar').first.click()
+        pg.wait_for_timeout(500)
+        check('%s 点星标不误标学会' % tag, head(pg)['learned'] == '0', head(pg)['counts'])
+        pg.locator('.sheet-bd').click(position={'x': 8, 'y': 8})
+        pg.wait_for_timeout(400)
+
+        # 连续点 3 行
+        for i in range(3):
+            pg.locator('.wrow .wmain').nth(i).click()
+            pg.wait_for_timeout(280)
+        h5 = head(pg)
+        check('%s 连点 3 行 → 已学 3' % tag, h5['learned'] == '3', h5['counts'])
+
+        # 展开面板里的标记也刷新进度
         row4 = pg.locator('.wrow').nth(4)
-        row4.locator('.wmain').click()
-        pg.wait_for_timeout(700)
+        row4.locator('.wexp').click()
+        pg.wait_for_timeout(650)
         before = int(head(pg)['learned'])
         row4.locator('.mk[data-g="2"]').click()
         pg.wait_for_timeout(400)
         after = head(pg)
-        check('%s 面板标记也刷新进度' % tag, int(after['learned']) == before + 1,
-              (before, after['learned']))
-        # 行高不应被按钮撑大
+        check('%s 面板标记也刷新进度' % tag, int(after['learned']) == before + 1, (before, after['learned']))
+
+        # 布局：行高不变、展开按钮在右下角、不与星标重叠、展开后位置不动
         geo = pg.evaluate("""() => {
             const r = document.querySelector('.wrow');
-            const q = r.querySelector('.wquick').getBoundingClientRect();
+            const m = r.querySelector('.wmain').getBoundingClientRect();
+            const c = r.querySelector('.wexp').getBoundingClientRect();
             const s = r.querySelector('.wstar').getBoundingClientRect();
+            const d = r.querySelector('.wq-dot').getBoundingClientRect();
+            const def = r.querySelector('.wdef');
+            const range = document.createRange();
+            range.selectNodeContents(def);
+            const textRight = range.getBoundingClientRect().right;
             return {rowH: Math.round(r.getBoundingClientRect().height),
-                    gapQS: Math.round(s.left - q.right),
-                    overlap: q.right > s.left + 1};
+                    rightGap: Math.round(m.right - c.right),
+                    bottomGap: Math.round(m.bottom - c.bottom),
+                    chipW: Math.round(c.width), chipH: Math.round(c.height),
+                    chipRel: Math.round(c.top - r.getBoundingClientRect().top),
+                    chipStarOverlap: !(c.right <= s.left + 1 || c.top >= s.bottom - 1),
+                    chipDotOverlap: !(c.right <= d.left + 1 || c.top >= d.bottom - 1),
+                    defClear: textRight <= c.left + 1};
         }""")
-        check('%s 行高不变' % tag, geo['rowH'] <= 74, geo['rowH'])
-        check('%s 两按钮不重叠' % tag, not geo['overlap'] and geo['gapQS'] >= 0, geo)
+        print('   布局:', json.dumps(geo, ensure_ascii=False))
+        check('%s 行高没被撑大' % tag, geo['rowH'] <= 76, geo['rowH'])
+        check('%s 按钮贴着右下角' % tag, 0 <= geo['rightGap'] <= 14 and 0 <= geo['bottomGap'] <= 12,
+              (geo['rightGap'], geo['bottomGap']))
+        check('%s 按钮够大（>=42×24）' % tag, geo['chipW'] >= 42 and geo['chipH'] >= 24, (geo['chipW'], geo['chipH']))
+        check('%s 不与星标/圆圈重叠' % tag, not geo['chipStarOverlap'] and not geo['chipDotOverlap'], geo)
+        check('%s 释义不压按钮' % tag, geo['defClear'], geo['defClear'])
 
-        # 图标对比度（非文本 UI 元素，按 3:1 要求）
+        # 展开后按钮原地不动（否则收起要点两下）
+        pg.locator('.wrow .wexp').first.click()
+        pg.wait_for_timeout(700)
+        after_open = pg.evaluate("""() => {
+            const c = document.querySelector('.wrow .wexp').getBoundingClientRect();
+            const rr = document.querySelector('.wrow').getBoundingClientRect();
+            return {rel: Math.round(c.top - rr.top), h: Math.round(rr.height)};
+        }""")
+        check('%s 展开后按钮不跑位' % tag, abs(after_open['rel'] - geo['chipRel']) <= 2,
+              (geo['chipRel'], after_open['rel']))
+        check('%s 展开的是详情不是摘要' % tag, after_open['h'] > geo['rowH'] + 80, after_open['h'])
+        pg.locator('.wrow .wexp').first.click()
+        pg.wait_for_timeout(700)
+
+        # 圆圈对比度
         con = pg.evaluate("""() => {
             const lum = c => {
                 const [r, g, b] = c.match(/\\d+/g).slice(0, 3).map(Number).map(v => {
@@ -114,27 +170,22 @@ with sync_playwright() as p:
             const on = rows[0].querySelector('.wq-dot');
             const bg = getComputedStyle(document.body).backgroundColor;
             const cs0 = getComputedStyle(idle), cs1 = getComputedStyle(on);
-            return {idle: ratio(cs0.borderTopColor, bg),
-                    on: ratio(cs1.backgroundColor, bg),
-                    idleRing: cs0.borderTopColor, onFill: cs1.backgroundColor,
+            return {idle: ratio(cs0.borderTopColor, bg), on: ratio(cs1.backgroundColor, bg),
                     idleBg: cs0.backgroundColor, ring: cs0.borderTopWidth,
-                    size: [cs0.width, cs0.height],
-                    cls0: on.className, cls5: idle.className};
+                    size: [cs0.width, cs0.height], onFill: cs1.backgroundColor};
         }""")
-        print('   对比度:', con)
-        check('%s 未选空心圈 >=3:1' % tag, con['idle'] >= 3.0, con['idle'])
-        check('%s 已选实心 >=3:1' % tag, con['on'] >= 3.0, con['on'])
-        check('%s 未选是空心（无填充）' % tag, con['idleBg'] in ('rgba(0, 0, 0, 0)', 'transparent'), con['idleBg'])
-        check('%s 圆圈 15px 圆环' % tag, con['size'] == ['15px', '15px'] and 1.0 <= float(con['ring'][:-2]) <= 2.0,
-              (con['size'], con['ring']))
+        print('   对比度:', json.dumps(con, ensure_ascii=False))
+        check('%s 空心圈 >=3:1' % tag, con['idle'] >= 3.0, con['idle'])
+        check('%s 实心 >=3:1' % tag, con['on'] >= 3.0, con['on'])
+        check('%s 未选是空心' % tag, con['idleBg'] in ('rgba(0, 0, 0, 0)', 'transparent'), con['idleBg'])
+        check('%s 圆圈 15px' % tag, con['size'] == ['15px', '15px'], con['size'])
         check('%s 选中后填色' % tag, con['onFill'] != con['idleBg'] and 'rgb' in con['onFill'], con['onFill'])
 
         # 刷新后保持
         pg.reload()
         pg.wait_for_timeout(1000)
-        h4 = head(pg)
-        print('   刷新后:', json.dumps(h4, ensure_ascii=False))
-        check('%s 刷新后进度保持' % tag, h4['learned'] == after['learned'], (h4['learned'], after['learned']))
+        h6 = head(pg)
+        check('%s 刷新后进度保持' % tag, h6['learned'] == after['learned'], (h6['learned'], after['learned']))
         pg.close()
 
     b.close()

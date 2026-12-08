@@ -65,19 +65,23 @@ state = ev("""() => ({
     learned: document.querySelector('.hd-meta .counts b').textContent,
     counts: document.querySelector('.hd-meta .counts').textContent.trim(),
     bar: document.querySelector('.hd-meta .bar > i').style.width,
-    quick: document.querySelectorAll('.wquick').length,
+    quick: document.querySelectorAll('.wmain').length,
     rows: document.querySelectorAll('.wrow').length,
     vw: innerWidth, docW: document.documentElement.scrollWidth,
-    qw: Math.round(document.querySelector('.wquick').getBoundingClientRect().width),
-    qh: Math.round(document.querySelector('.wquick').getBoundingClientRect().height)
+    qw: Math.round(document.querySelector('.wmain').getBoundingClientRect().width),
+    dot: Math.round(document.querySelector('.wq-dot').getBoundingClientRect().width),
+    chip: document.querySelector('.wexp').textContent.trim(),
+    qh: Math.round(document.querySelector('.wmain').getBoundingClientRect().height)
 })""")
 print('初始:', json.dumps(state, ensure_ascii=False))
-check('每行都有按钮', state['quick'] == state['rows'], (state['quick'], state['rows']))
-check('按钮尺寸可点', state['qw'] >= 28 and state['qh'] >= 32, (state['qw'], state['qh']))
+check('每行都有可点区域', state['quick'] == state['rows'], (state['quick'], state['rows']))
+check('整行够大（>=44 高）', state['qw'] >= 240 and state['qh'] >= 44, (state['qw'], state['qh']))
+check('圆圈 15px', state['dot'] == 15, state['dot'])
+check('按钮写着「展开」', state['chip'] == '展开', state['chip'])
 check('无横向溢出', state['docW'] <= state['vw'] + 1, (state['docW'], state['vw']))
 
 # 用真实点击（不是 JS click），走触摸命中测试
-box = ev("""() => { const r = document.querySelector('.wquick').getBoundingClientRect();
+box = ev("""() => { const r = document.querySelector('.wmain').getBoundingClientRect();
     return {x: r.left + r.width/2, y: r.top + r.height/2}; }""")
 ws.call('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': box['x'], 'y': box['y']}]})
 time.sleep(0.05)
@@ -89,7 +93,7 @@ after = ev("""() => ({
     counts: document.querySelector('.hd-meta .counts').textContent.trim(),
     bar: document.querySelector('.hd-meta .bar > i').style.width,
     barPx: Math.round(document.querySelector('.hd-meta .bar > i').getBoundingClientRect().width),
-    quickOn: document.querySelector('.wquick').classList.contains('on'),
+    quickOn: document.querySelector('.wq-dot').classList.contains('on'),
     open: document.querySelector('.wrow').classList.contains('open'),
     done: document.querySelector('.wrow').classList.contains('done'),
     rev: JSON.stringify(window.Store.revOf(+document.querySelector('.wrow').dataset.idx)),
@@ -108,21 +112,56 @@ time.sleep(0.05)
 ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 time.sleep(0.7)
 undo = ev("""() => ({learned: document.querySelector('.hd-meta .counts b').textContent,
-    quickOn: document.querySelector('.wquick').classList.contains('on'),
+    quickOn: document.querySelector('.wq-dot').classList.contains('on'),
     rev: window.Store.revOf(+document.querySelector('.wrow').dataset.idx)})""")
 print('再点一下:', json.dumps(undo, ensure_ascii=False))
 check('可以撤销', undo['learned'] == state['learned'] and not undo['quickOn'] and undo['rev'] is None, undo)
 
+# 右下角「展开」：位置、尺寸、真机点一下能展开且不算学会
+geo = ev("""() => {
+    const r = document.querySelector('.wrow').getBoundingClientRect();
+    const c = document.querySelector('.wrow .wexp').getBoundingClientRect();
+    return {rightGap: Math.round(r.right - c.right), bottomGap: Math.round(r.bottom - c.bottom),
+            w: Math.round(c.width), h: Math.round(c.height),
+            x: c.left + c.width / 2, y: c.top + c.height / 2};
+}""")
+print('展开按钮:', json.dumps(geo, ensure_ascii=False))
+check('按钮在右下角', 0 <= geo['rightGap'] <= 14 and 0 <= geo['bottomGap'] <= 12, (geo['rightGap'], geo['bottomGap']))
+check('按钮够大（>=42×24）', geo['w'] >= 42 and geo['h'] >= 24, (geo['w'], geo['h']))
+
+ws.call('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': geo['x'], 'y': geo['y']}]})
+time.sleep(0.05)
+ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+time.sleep(0.9)
+op = ev("""() => ({open: document.querySelector('.wrow').classList.contains('open'),
+    chip: document.querySelector('.wrow .wexp').textContent.trim(),
+    learned: document.querySelector('.hd-meta .counts b').textContent,
+    detailH: Math.round(document.querySelector('.wrow .wdetail').getBoundingClientRect().height)})""")
+print('点展开:', json.dumps(op, ensure_ascii=False))
+check('真机点开详情', op['open'] and op['detailH'] > 60, (op['open'], op['detailH']))
+check('按钮变「收起」', op['chip'] == '收起', op['chip'])
+check('展开不改变学习状态', op['learned'] == state['learned'], op['learned'])
+
+# 收起，别影响后面的连点（重新取坐标，顺便验证按钮没跑位）
+geo2 = ev("""() => { const c = document.querySelector('.wrow .wexp').getBoundingClientRect();
+    return {x: c.left + c.width / 2, y: c.top + c.height / 2}; }""")
+check('展开后按钮没跑位', abs(geo2['y'] - geo['y']) <= 2, (geo['y'], geo2['y']))
+ws.call('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': geo2['x'], 'y': geo2['y']}]})
+time.sleep(0.05)
+ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+time.sleep(0.9)
+check('再点收起', not ev("""() => document.querySelector('.wrow').classList.contains('open')"""), 'open')
+
 # 连点 5 行，进度应等于 5
 for i in range(5):
-    b = ev("""(i) => { const r = document.querySelectorAll('.wquick')[i].getBoundingClientRect();
+    b = ev("""(i) => { const r = document.querySelectorAll('.wmain')[i].getBoundingClientRect();
         return {x: r.left + r.width/2, y: r.top + r.height/2}; }""".replace('(i) =>', '() =>').replace('[i]', '[%d]' % i))
     ws.call('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': b['x'], 'y': b['y']}]})
     time.sleep(0.04)
     ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
     time.sleep(0.35)
 five = ev("""() => ({learned: document.querySelector('.hd-meta .counts b').textContent,
-    on: [...document.querySelectorAll('.wquick')].filter(b => b.classList.contains('on')).length})""")
+    on: [...document.querySelectorAll('.wq-dot')].filter(b => b.classList.contains('on')).length})""")
 print('连点 5 行:', json.dumps(five, ensure_ascii=False))
 check('连续标记计数正确', five['learned'] == '5' and five['on'] == 5, five)
 
@@ -134,7 +173,7 @@ time.sleep(5)
 ws.close()
 ws = conn()
 persist = ev("""() => ({learned: document.querySelector('.hd-meta .counts b').textContent,
-    on: [...document.querySelectorAll('.wquick')].filter(b => b.classList.contains('on')).length})""")
+    on: [...document.querySelectorAll('.wq-dot')].filter(b => b.classList.contains('on')).length})""")
 print('重启后:', json.dumps(persist, ensure_ascii=False))
 check('重启后进度保持', persist['learned'] == '5' and persist['on'] == 5, persist)
 

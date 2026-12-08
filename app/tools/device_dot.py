@@ -64,7 +64,7 @@ def rect_of(ws, i):
         const d = document.querySelectorAll('.wrow')[%d].querySelector('.wq-dot');
         const b = d.getBoundingClientRect();
         const cs = getComputedStyle(d);
-        return {x: b.left, y: b.top, s: b.width, on: d.closest('.wquick').classList.contains('on'),
+        return {x: b.left, y: b.top, s: b.width, on: d.classList.contains('on'),
                 fill: cs.backgroundColor, ring: cs.borderTopWidth, ringColor: cs.borderTopColor};
     }""" % i)
 
@@ -101,7 +101,7 @@ ws = restart()      # 干净 DOM，避免上一轮 .on 类残留
 r0 = rect_of(ws, 0)
 check('起始未学且空心', not r0['on'] and r0['fill'] == 'rgba(0, 0, 0, 0)', (r0['on'], r0['fill']))
 
-box = ev(ws, """() => { const b = document.querySelector('.wrow .wquick').getBoundingClientRect();
+box = ev(ws, """() => { const b = document.querySelector('.wrow .wmain').getBoundingClientRect();
     return {x: b.left + b.width / 2, y: b.top + b.height / 2}; }""")
 for t in ('touchStart', 'touchEnd'):
     ws.call('Input.dispatchTouchEvent', {'type': t,
@@ -123,75 +123,57 @@ img_on, img_idle = grab(ws, on), grab(ws, idle)
 print('截块尺寸:', img_on.size, img_idle.size)
 
 
-def stats(im, fill):
+def analyze(im):
+    """按「墨色像素的质心」定位圆圈，避开截图裁剪的几像素偏移和邻居干扰"""
     px = im.load()
     w, h = im.size
-    cx, cy = w // 2, h // 2
-    c = tuple(int(round(sum(px[cx + dx, cy + dy][k] for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9))
-              for k in range(3))
-    n = sum(1 for y in range(h) for x in range(w) if near(px[x, y], fill, 30))
-    return c, round(n * 100.0 / (w * h), 1), px[2, 2]
-
-
-on_c, on_pct, on_corner = stats(img_on, JADE)
-idle_c, idle_pct, idle_corner = stats(img_idle, JADE)
-print('已学：中心 %s，玉色占 %.1f%%，角落 %s' % (on_c, on_pct, on_corner))
-print('未学：中心 %s，玉色占 %.1f%%，角落 %s' % (idle_c, idle_pct, idle_corner))
-check('实心：中心是玉色', near(on_c, JADE, 40), on_c)
-check('实心：颜色铺开（不是细线）', on_pct >= 20, on_pct)
-check('空心：中心是纸色', near(idle_c, PAPER, 18), idle_c)
-check('空心：几乎没玉色', idle_pct <= 2, idle_pct)
-check('周围纸色底', near(on_corner, PAPER, 20) and near(idle_corner, PAPER, 20), (on_corner, idle_corner))
-
-def profile(im):
-    """以裁剪块中心为原点：r_out = 最外圈有色像素半径，内圈/中环的有色占比"""
-    px = im.load()
-    w, h = im.size
-    cx, cy = w / 2, h / 2
-    hits = [(x, y) for y in range(h) for x in range(w) if not near(px[x, y], PAPER, 20)]
-    if not hits:
+    ppc = w / 25.0                      # 图像像素 / CSS px
+    gx, gy = w / 2, h / 2
+    ink = [(x, y) for y in range(h) for x in range(w)
+           if sum(abs(a - b) for a, b in zip(px[x, y], PAPER)) > 60
+           and ((x - gx) ** 2 + (y - gy) ** 2) ** .5 <= 10 * ppc]
+    if not ink:
         return None
-    r_out = max(((x - cx) ** 2 + (y - cy) ** 2) ** .5 for x, y in hits)
-    inner = tot_i = band = tot_b = 0
-    for y in range(h):
-        for x in range(w):
-            d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
-            if d <= r_out * 0.55:
-                tot_i += 1
-                inner += 0 if near(px[x, y], PAPER, 20) else 1
-            elif d >= r_out * 0.72:
-                tot_b += 1
-                band += 0 if near(px[x, y], PAPER, 20) else 1
-    return {'r_out': round(r_out / (w / 25.0), 2),
-            'inner': round(100.0 * inner / max(tot_i, 1), 1),
-            'band': round(100.0 * band / max(tot_b, 1), 1)}
+    mx = sum(p[0] for p in ink) / len(ink)
+    my = sum(p[1] for p in ink) / len(ink)
+    r_dot = max(((x - mx) ** 2 + (y - my) ** 2) ** .5 for x, y in ink)
+
+    def pct(lo, hi):
+        n = t = 0
+        for y in range(h):
+            for x in range(w):
+                d = ((x - mx) ** 2 + (y - my) ** 2) ** .5
+                if lo * r_dot <= d <= hi * r_dot:
+                    t += 1
+                    n += 0 if near(px[x, y], PAPER, 20) else 1
+        return round(100.0 * n / max(t, 1), 1)
+
+    cx, cy = int(round(mx)), int(round(my))
+    center = tuple(int(round(sum(px[cx + dx, cy + dy][k] for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9))
+                   for k in range(3))
+    jade_n = sum(1 for y in range(h) for x in range(w)
+                 if near(px[x, y], JADE, 30) and ((x - mx) ** 2 + (y - my) ** 2) ** .5 <= r_dot)
+    return {'center': center, 'r_css': round(r_dot / ppc, 2), 'offset': round(((mx - gx) ** 2 + (my - gy) ** 2) ** .5, 1),
+            'inner': pct(0.0, 0.45), 'ring': pct(0.8, 1.0),
+            'jade': round(100.0 * jade_n / max(3.1416 * r_dot * r_dot, 1), 1),
+            'area': round(3.1416 * r_dot * r_dot)}
 
 
-pon, pdl = profile(img_on), profile(img_idle)
-print('实心剖面:', pon)
-print('空心剖面:', pdl)
-check('实心：里面是满的', pon['inner'] >= 90, pon['inner'])
-check('空心：里面是空的', pdl['inner'] <= 12, pdl['inner'])
-
-# 圆环存在性：中心 3px 内是纸色、3 到 9px 之间有成片有色像素 = 空心圈
-def ring_pixels(im):
-    px = im.load()
-    w, h = im.size
-    cx, cy = w / 2, h / 2
-    ppc = w / 25.0
-    n = 0
-    for y in range(h):
-        for x in range(w):
-            d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5 / ppc
-            if 3.0 <= d <= 9.0 and not near(px[x, y], PAPER, 20):
-                n += 1
-    return n
-
-
-rh, rh_on = ring_pixels(img_idle), ring_pixels(img_on)
-print('空心环上像素:', rh, '| 实心环区:', rh_on)
-check('空心有可见圆环', rh >= 200, rh)
-check('实心明显更满', rh_on > rh * 1.5, (rh_on, rh))
+a_on, a_idle = analyze(img_on), analyze(img_idle)
+print('实心:', a_on)
+print('空心:', a_idle)
+check('圆圈直径约 15px', 7.0 <= a_on['r_css'] <= 8.0 and 7.0 <= a_idle['r_css'] <= 8.0,
+      (a_on['r_css'], a_idle['r_css']))
+check('实心：圆心是玉色', near(a_on['center'], JADE, 40), a_on['center'])
+check('实心：里面是满的', a_on['inner'] >= 95, a_on['inner'])
+check('空心：圆心是纸色（中间空的）', near(a_idle['center'], PAPER, 18), a_idle['center'])
+check('空心：里面是空的', a_idle['inner'] <= 10, a_idle['inner'])
+check('空心：边缘有一圈环', a_idle['ring'] >= 55, a_idle['ring'])
+check('空心：几乎没玉色', a_idle['jade'] <= 3, a_idle['jade'])
+check('实心：玉色铺满', a_on['jade'] >= 90, a_on['jade'])
+on_corner = img_on.load()[2, 2]
+idle_corner = img_idle.load()[2, 2]
+check('周围纸色底', near(on_corner, PAPER, 20) and near(idle_corner, PAPER, 20), (on_corner, idle_corner))
 
 print('对比度：实心 %.2f:1  圆环 %.2f:1' % (ratio(JADE, PAPER), ratio(INK3, PAPER)))
 check('实心 >=3:1', ratio(JADE, PAPER) >= 3.0, ratio(JADE, PAPER))

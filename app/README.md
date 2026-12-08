@@ -3,13 +3,13 @@
 用 `hongbaoshu_2027_full.json`（2027 考研英语红宝书，6549 词 / 95 单元）做的手机背单词 App。
 单 Activity + WebView 壳，页面、字体、数据全部打包进 APK，**不联网、不申请任何运行时权限**。
 
-安装包：`dist/beidanci-1.3.apk`（0.52 MB，已签名，包名 `com.beidanci.app`，支持 Android 7.0+）
+安装包：`dist/beidanci-1.4.apk`（0.52 MB，已签名，包名 `com.beidanci.app`，支持 Android 7.0+）
 
 ---
 
 ## 一、装到手机上
 
-1. 把 `dist/beidanci-1.3.apk` 传到手机（微信文件传输 / USB / 网盘都行）。
+1. 把 `dist/beidanci-1.4.apk` 传到手机（微信文件传输 / USB / 网盘都行）。
 2. 在文件管理器里点开它，按提示允许「安装未知应用」。
 3. 装完桌面图标叫「背单词」，红底白字「红」印章。
 
@@ -23,8 +23,8 @@
 - 每行：页边序号（本单元第几个）｜单词 + 音标 + 收藏星标｜词性与释义摘要。
 - 按「必考词 / 基础词 / 简单基础词 / 超纲词」分组，组内按 Unit 1…N 排列，顶部可切换单元。
   每个板块末尾有一个「补充词」单元（超纲词则是按 A..Y 字母分单元），放上游词表没收录、按页投票归回来的词。
-- 点任意一行原地展开详情：音标（英/美）、完整释义、词源拆词、例句+译文、同义替换、易错提示、出处（红宝书序号 · 单元）。
-- **不用展开就能标「学会」**：每行右侧一个**空心圆圈**，点一下变**实心**（玉色），即记为「认识」，再点一下撤销；同时头部「已学 N / M」和进度条立刻刷新，不整页重绘，滚动位置和展开状态都不丢。
+- **点一行 = 学会它**：整个单词矩形都是点击区，按下去右侧的**空心圆圈变实心**（玉色），记为「认识」；再点一下撤销。滑动翻页/滚列表不会误触（超过 12px 的拖动不算点击）。头部「已学 N / M」和进度条即时刷新，不整页重绘，滚动位置和展开状态都不丢。
+- **右下角「展开」按钮**才展开详情：音标（英/美）、完整释义、词源拆词、例句+译文、同义替换、易错提示、出处（红宝书序号 · 单元）；展开后按钮变「收起」，位置不动，点一下就收回去。
 - 三个记忆标记「不认识 / 模糊 / 认识」，按 1→2→4→7→15→30→60→120 天排复习；筛选项可在「全部 / 未学 / 待复习 / 已掌握」之间切。
   头部「已学」按「过没过去一遍」算（任何档位都算已学）；「已掌握」只算「认识且复习间隔已到 15 天以上」，「我的」里单列。
 - 搜索：输入英文或中文释义都能搜（精确 → 前缀 → 释义包含）。
@@ -72,7 +72,7 @@ app/
 │       ├── AndroidManifest.xml
 │       └── res/              图标、主题（浅/深两套）、文案
 ├── tools/                    ← 数据生成 + 验证脚本
-├── dist/beidanci-1.3.apk     ← 成品
+├── dist/beidanci-1.4.apk     ← 成品
 └── dist/preview-*.png        ← 预览图
 ```
 
@@ -122,7 +122,7 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
   -p 'D:\beidanci\app\android' assembleRelease --no-daemon --console=plain
 ```
 
-产物：`android/app/build/outputs/apk/release/app-release.apk`，复制到 `dist/beidanci-1.3.apk`。
+产物：`android/app/build/outputs/apk/release/app-release.apk`，复制到 `dist/beidanci-1.4.apk`。
 
 - 签名：`android/app/beidanci.jks`，别名/库口令/密钥口令都是 `beidanci`（12000 天）。**换密钥会导致覆盖安装失败**，务必留着。
 - `targetSdk 34`：这样 Android 15 不会强制边到边，状态栏/导航栏颜色由原生 `applyChrome()` 显式跟随主题，观感最稳。
@@ -136,8 +136,8 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 | `tools/ui_audit.py` | 几何/溢出/对比度审计（含 WCAG 对比度计算） |
 | `tools/ui_audit2.py` | 第二轮交互审计（收藏、单词本改名删除、空态、长名字） |
 | `tools/device_check.py` | 真机/模拟器端到端：装包 → CDP 驱动 30+ 断言 → 截图像素分析 → 冷启持久化 |
-| `tools/device_quick.py` | 真机触摸验证一键「学会」+ 进度条热更新 + 撤销 + 冷启保持 |
-| `tools/audit_quick.py` | 浏览器端同项验证（含 390×844 与 288×519 小屏、图标对比度、行高不撑大） |
+| `tools/device_quick.py` | 真机触摸验证「点整行=学会」+ 右下角「展开」按钮 + 进度条热更新 + 撤销 + 冷启保持 |
+| `tools/audit_quick.py` | 浏览器端同项验证（含两种视口、按钮不压星标/圆圈、展开后按钮不跑位、行高不撑大） |
 | `tools/device_groups.py` | 真机确认板块/补充词单元可进入、标题不错位 |
 | `tools/verify_groups.py` | 浏览器端板块与补充词回归（四个板块标题逐个核对） |
 | `tools/device_dot.py` | 真机像素级验收「空心圈 → 实心」：中心取样、环像素计数、对比度 |
@@ -145,6 +145,8 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 | `tools/device_delbook.py` | 真机删本 + 撤销按钮真实触摸，冷启动后仍还原 |
 | `tools/audit_backup.py` | 浏览器端备份往返：导出 → 清空 → 恢复 → 刷新后仍在，含坏数据拒绝 |
 | `tools/device_backup.py` | 真机备份：写进下载 → 剪贴板 → 卸载重装 → 恢复；并验证「就地升级保数据」 |
+| `tools/device_upgrade.py` | 覆盖安装（`adb install -r`）保数据：进度/收藏/单词本逐项比对 |
+| `tools/device_release.py` | 正式包冒烟：没有调试口时用 adb 真点击 + 截图像素变化判断 |
 | `tools/shot_me.py` | 给「我的 · 数据」拍预览图 |
 | `tools/detail_dump.py` | 打印展开卡片的各个内容块，确认详情完整 |
 | `tools/previews.py` | 生成 `dist/preview-*.png` |

@@ -95,7 +95,7 @@ shot(ws, 'preview-01-list.png')
 ev(ws, """() => {
     const rows = [...document.querySelectorAll('.wrow')];
     const row = rows.find(r => r.querySelector('.wstar .cnt') && r.querySelector('.wstar .cnt').textContent === '2') || rows[0];
-    row.querySelector('.wmain').click();
+    row.querySelector('.wexp').click();
     return 1;
 }""", wait=1.0)
 shot(ws, 'preview-02-detail.png')

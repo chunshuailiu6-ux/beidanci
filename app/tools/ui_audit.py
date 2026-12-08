@@ -103,7 +103,7 @@ with sync_playwright() as pw:
     check('释义正文对比度 >=4.5(AA)', r >= 4.5, r)
 
     print('\n== 展开详情 ==')
-    page.locator('.wrow .wmain').first.click()
+    page.locator('.wrow .wexp').first.click()
     page.wait_for_timeout(600)
     det = page.evaluate("""() => {
         const d = document.querySelector('.wdetail');

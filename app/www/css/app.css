@@ -183,7 +183,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .wrow.open { background: var(--paper-hi); }
 
-.wmain { display: flex; align-items: flex-start; gap: 9px; padding: 12px 12px 12px 15px; }
+.wmain { position: relative; display: flex; align-items: flex-start; gap: 9px; padding: 12px 12px 12px 15px; }
 .widx {
   flex: 0 0 25px; width: 25px; padding-top: 4px; text-align: right; padding-right: 1px;
   font-family: var(--serif); font-size: var(--fs-xs); color: var(--ink-3);
@@ -204,12 +204,12 @@ h1, h2, h3, p { margin: 0; }
   margin-top: 2px; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2);
   display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
 }
-.wrow.open .wdef { -webkit-line-clamp: 3; }
+/* 展开后摘要仍是一行，详情在下面单独一块；这样「收起」按钮不会跟着跑 */
 
 .wstar {
   flex: 0 0 auto; display: flex; align-items: center; gap: 3px;
-  border: 0; background: none; padding: 8px 2px 8px 8px; margin: -7px -1px 0 0;
-  color: var(--ink-3); min-width: 32px; min-height: 34px;
+  border: 0; background: none; padding: 7px 2px 7px 7px; margin: -6px -1px 0 0;
+  color: var(--ink-3); min-width: 32px; min-height: 32px;
   transition: color .2s, transform .2s;
 }
 .wstar svg { width: 16px; height: 16px; display: block; }
@@ -223,20 +223,27 @@ h1, h2, h3, p { margin: 0; }
 @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
 
 /* 列表页一键「学会」：不用展开也能标记 */
-.wquick {
-  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
-  width: 30px; min-height: 34px; margin: -7px 1px 0 0; padding: 0;
-  border: 0; background: none;
-}
-/* 空心圈 → 点一下变实心：学会的标记 */
+/* 学会状态指示：空心圈 → 点一下整行变实心 */
 .wq-dot {
-  width: 15px; height: 15px; border-radius: 50%; box-sizing: border-box;
+  flex: 0 0 auto; width: 15px; height: 15px; border-radius: 50%; box-sizing: border-box;
   border: 1.5px solid var(--ink-3); background: transparent;
+  margin: 1px 3px 0 0;
   transition: background .18s, border-color .18s, transform .18s var(--ease);
 }
-.wquick.on .wq-dot { background: var(--jade); border-color: var(--jade); }
-.wquick:active .wq-dot { transform: scale(.78); }
-.wquick.on:active .wq-dot { transform: scale(.9); }
+.wq-dot.on { background: var(--jade); border-color: var(--jade); }
+.wmain:active .wq-dot { transform: scale(.78); }
+
+/* 右下角「展开 / 收起」 */
+.wexp {
+  position: absolute; right: 7px; bottom: 4px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 46px; min-height: 26px; padding: 0 9px;
+  border: 1px solid var(--rule-2); border-radius: 99px; background: var(--paper);
+  color: var(--ink-2); font-family: var(--sans); font-size: 11px; letter-spacing: .06em;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.wexp:active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.wrow.open .wexp { color: var(--ink-3); border-style: dashed; }
 
 /* 展开详情 ---------------------------------------------------------------- */
 .wdetail { height: 0; overflow: hidden; transition: height .3s var(--ease); }

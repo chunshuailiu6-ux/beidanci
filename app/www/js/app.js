@@ -402,17 +402,18 @@
     var ph = phoneOf(w);
     var opens = !!openSet[idx];
     return '<li class="wrow' + (cnt ? ' fav' : '') + (done ? ' done' : '') + (opens ? ' open' : '') + '" data-idx="' + idx + '" style="--d:' + Math.min(i * 15, 260) + 'ms">'
-      + '<div class="wmain" data-act="toggle" data-idx="' + idx + '">'
+      + '<div class="wmain" data-act="quick-done" data-idx="' + idx + '" role="button" tabindex="0"'
+      + ' aria-label="' + (done ? '取消学会标记' : '标记为学会') + '">'
       + '<span class="widx">' + pad2(pos || (i + 1)) + '</span>'
       + '<div class="wbody">'
       + '<div class="whead"><span class="wh">' + esc(D.word(w)) + '</span>'
       + (ph ? '<span class="wph">' + esc(ph) + '</span>' : '') + '</div>'
       + '<div class="wdef">' + esc(D.meaning(w)) + '</div>'
       + '</div>'
-      + '<button class="wquick' + (done ? ' on' : '') + '" data-act="quick-done" data-idx="' + idx
-      + '" aria-label="' + (done ? '取消学会标记' : '标记为学会') + '"><span class="wq-dot"></span></button>'
+      + '<span class="wq-dot' + (done ? ' on' : '') + '" aria-hidden="true"></span>'
       + '<button class="wstar' + (cnt ? ' on' : '') + '" data-act="fav" data-idx="' + idx + '" aria-label="收藏">'
       + starSVG(cnt > 0) + '<span class="cnt">' + (cnt || '') + '</span></button>'
+      + '<button class="wexp" data-act="toggle" data-idx="' + idx + '">' + (opens ? '收起' : '展开') + '</button>'
       + '</div>'
       + '<div class="wdetail"' + (opens ? ' style="height:auto"' : '') + '><div class="wdetail-in">' + detailHTML(w) + '</div></div>'
       + '</li>';
@@ -675,16 +676,19 @@
   function toggleRow(li) {
     var d = li.querySelector('.wdetail');
     if (!d) return;
+    var chip = li.querySelector('.wexp');
     var isOpen = li.classList.contains('open');
     if (isOpen) {
       d.style.height = d.scrollHeight + 'px';
       li.classList.remove('open');
       requestAnimationFrame(function () { d.style.height = '0px'; });
       delete openSet[li.dataset.idx];
+      if (chip) chip.textContent = '展开';
     } else {
       li.classList.add('open');
       d.style.height = d.scrollHeight + 'px';
       openSet[li.dataset.idx] = 1;
+      if (chip) chip.textContent = '收起';
       var onEnd = function (ev) {
         if (ev.propertyName !== 'height') return;
         d.removeEventListener('transitionend', onEnd);
@@ -701,8 +705,11 @@
       var g = +b.dataset.g;
       b.classList.toggle('on', g === 2 ? r.s === 2 : (g === 1 ? r.s === 1 : (S.reviewed(idx) && r.s === 0)));
     });
-    $$('.wrow[data-idx="' + idx + '"] .wquick').forEach(function (b) {
-      b.classList.toggle('on', learned);
+    $$('.wrow[data-idx="' + idx + '"] .wq-dot').forEach(function (d) {
+      d.classList.toggle('on', learned);
+    });
+    $$('.wrow[data-idx="' + idx + '"] .wmain').forEach(function (m) {
+      m.setAttribute('aria-label', learned ? '取消学会标记' : '标记为学会');
     });
     $$('.wrow[data-idx="' + idx + '"]').forEach(function (r2) {
       r2.classList.toggle('done', S.reviewed(idx));
@@ -830,8 +837,8 @@
 
     switch (act) {
       case 'toggle': {
-        var li = t.parentElement;
-        if (li && li.classList.contains('wrow')) toggleRow(li);
+        var li = t.closest('.wrow');
+        if (li) toggleRow(li);
         break;
       }
       case 'fav':
@@ -853,6 +860,8 @@
         break;
       }
       case 'quick-done': {
+        // 整行都是「学会」的点击区，但滑动（翻页/滚动）不能算数，否则一划就误标
+        if (t.classList.contains('wmain') && Date.now() - lastDragAt < 260) break;
         var wasDone = S.reviewed(idx) && (S.revOf(idx) || {}).s === 2;
         if (wasDone) {
           S.unreview(idx);
@@ -1148,9 +1157,16 @@
 
   /* 左右滑动翻页 */
   var tx = 0, ty = 0, tt = 0;
+  var lastDragAt = 0;
   viewEl.addEventListener('touchstart', function (e) {
     if (e.touches.length !== 1) return;
     tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = Date.now();
+  }, { passive: true });
+  viewEl.addEventListener('touchmove', function (e) {
+    if (e.touches.length !== 1) return;
+    if (Math.abs(e.touches[0].clientX - tx) > 12 || Math.abs(e.touches[0].clientY - ty) > 12) {
+      lastDragAt = Date.now();
+    }
   }, { passive: true });
   viewEl.addEventListener('touchend', function (e) {
     if (top().name !== 'study') return;
