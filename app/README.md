@@ -76,7 +76,31 @@ app/
 └── dist/preview-*.png        ← 预览图
 ```
 
-## 四、数据从哪来
+## 四、技术栈
+
+没有框架、没有后端、没有 npm 构建步骤，整个 App 就是「一个 Java 壳 + 一叠离线网页」。
+
+| 层 | 技术 | 版本 / 体量 | 干什么 |
+| --- | --- | --- | --- |
+| 词库管道 | Python 3 + PyMuPDF + OpenCC | 标准库为主 | 从文字版 PDF 抽词条 → 清洗简繁 → 生成 JSON / SQLite / `words.js` |
+| 词库索引 | SQLite + FTS5 | `words_2027.db` 1.7 MB，6549 行 + 全文索引 | 桌面端写作、检索、复习表（`words` / `words_fts` / `review`） |
+| 客户端外壳 | Java（单 Activity，628 行） | compileSdk 35 / minSdk 24 / targetSdk 34 | 建 WebView、注册 JS 桥、管 TTS/震动/系统栏/文件选择 |
+| UI | 原生 HTML + CSS + ES5 JS | `app.js` 50 KB、`store.js` 11 KB、`dict.js` 4 KB、`app.css` 22 KB | 列表/展开/单词本/搜索/我的，全部手写 |
+| 词库载体 | `window.__DICT__` 全局变量 | `words.js` 1.3 MB | 免 `fetch`（`file://` 下跨域会挂），启动时一次解析 |
+| 持久化 | 原生 JSON 文件 + `@JavascriptInterface` | `files/state.json` | 收藏/进度/设置；不依赖 localStorage，卸载前可被备份桥直接读走 |
+| 备份通道 | MediaStore + SAF + 剪贴板 | Android 10+ | 导出到 `下载/beidanci`、系统选择器回读、跨重装搬运 |
+| 字体 | Instrument Serif（自带 TTF） | 2 个文件 138 KB | 英文词头/标题；中文走系统宋体栈 |
+| 构建 | Gradle 8.13 + AGP 8.13.1 + JDK 21（source 17） | 无 wrapper，`minifyEnabled false` | 打出 0.52 MB 的 release APK，`beidanci.jks` 签名 |
+| 验证 | Playwright（Chromium）+ 自写 CDP 客户端 + Pillow + adb | 桌面 + 真机 | 几何/对比度断言、真实触摸、像素统计——不靠肉眼看图 |
+
+几个刻意的选择：
+
+- **不引 AndroidX / Compose / Kotlin**：APK 0.52 MB，冷启动快，改样式只改 CSS。
+- **状态不放 localStorage**：原生文件才能被备份桥整份导出，也避免「清 WebView 数据」误伤。
+- **词库编译成 JS 而不是 JSON**：`file://` 下没有服务端，`fetch` 会被同源策略拦住。
+- **验证面向机器**：DOM 几何与对比度用数值断言，真机用 CDP 发 `Input.dispatchTouchEvent`，截图只做像素统计。
+
+## 五、数据从哪来
 
 `hongbaoshu_2027_full.json` → `tools/build_data.py` → `www/data/words.js`
 
@@ -89,7 +113,7 @@ python tools/build_data.py
 
 注意：原书序号**不按单元顺序**排（必考词 Unit 1 是 134–216，Unit 2 从 1 开始），所以列表左边的页边序号用「本单元第几个」，原书序号放在展开详情的「出处」里。
 
-## 五、重新构建
+## 六、重新构建
 
 ```powershell
 $env:JAVA_HOME='D:\android-jdk21\jdk-21.0.13.1+2'
@@ -104,7 +128,7 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 - `targetSdk 34`：这样 Android 15 不会强制边到边，状态栏/导航栏颜色由原生 `applyChrome()` 显式跟随主题，观感最稳。
 - 改前端（`www/`）后重新 `assembleRelease` 即可，assets 直接映射到 `www/`。
 
-## 六、验证脚本（都不需要看图）
+## 七、验证脚本（都不需要看图）
 
 | 脚本 | 作用 |
 | --- | --- |
@@ -128,7 +152,7 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 
 浏览器侧要先起静态服务：`python -m http.server 8765 --directory app/www`，脚本访问 `http://127.0.0.1:8765`。
 
-## 七、已知情况
+## 八、已知情况
 
 - 车机镜像（`Car on x86_64`）的 SystemUI 把状态栏/导航栏画成不透明黑带，系统设置页也一样，属于镜像特性；真机上系统栏会跟页面同色。
 - 该镜像上 `adb shell pm clear` 是空操作（清完数据还在），所以 `device_check.py` 改用 App 内的 `Store.reset()` + 重新加载来重置。
