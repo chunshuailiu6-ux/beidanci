@@ -1,0 +1,38 @@
+# ---------- 构建产物 ----------
+app/android/build/
+app/android/app/build/
+app/android/.gradle/
+app/android/.kotlin/
+app/android/local.properties
+app/android/.cxx/
+app/android/captures/
+*.apk.bak
+*.aab
+
+# ---------- IDE ----------
+.idea/
+*.iml
+.gradle/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---------- 临时文件 ----------
+*.tmp
+*.log
+_probe*
+bk_pull*.json
+app/tools/.cache/
+
+# ---------- 数据备份副本（本机安全网，不入库）----------
+*.bak
+
+# ---------- 原始 PDF 不入库（版权 + 体积）----------
+2027考研英语红宝书-不背单词版.pdf
+*.pdf
