@@ -24,7 +24,7 @@
   --fs-title: calc(26px * var(--f-scale));
 
   --serif: 'Instrument', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'Noto Serif', Georgia, serif;
-  --sans: -apple-system, 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', Roboto, sans-serif;
+  --sans: Roboto, -apple-system, 'Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', Arial, sans-serif;
 
   --paper: #F6F0E2;
   --paper-hi: #FCF8EE;
@@ -191,14 +191,16 @@ h1, h2, h3, p { margin: 0; }
 }
 .wrow.done .widx { color: var(--jade); }
 .wbody { flex: 1 1 auto; min-width: 0; }
-.whead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.whead { display: flex; align-items: baseline; gap: 8px; flex-wrap: nowrap; }
 .wh {
-  font-family: var(--serif); font-size: var(--fs-word); line-height: 1.22;
-  letter-spacing: .004em;
+  flex: 0 0 auto;
+  font-family: var(--sans); font-weight: 500; font-size: var(--fs-word); line-height: 1.25;
+  letter-spacing: 0;
 }
 .wph {
-  font-family: var(--serif); font-style: italic; font-size: var(--fs-sm);
-  color: var(--ink-3); letter-spacing: .01em; white-space: nowrap;
+  font-family: var(--sans); font-style: normal; font-size: var(--fs-sm);
+  color: var(--ink-3); letter-spacing: .015em; white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;   /* 太窄时音标省略，详情里看完整 */
 }
 .wdef {
   margin-top: 2px; font-size: var(--fs-sm); line-height: 1.5; color: var(--ink-2);
@@ -256,7 +258,7 @@ h1, h2, h3, p { margin: 0; }
 .sense { display: flex; gap: 7px; font-size: var(--fs-base); line-height: 1.55; }
 .sense + .sense { margin-top: 3px; }
 .pos {
-  flex: 0 0 auto; font-family: var(--serif); font-style: italic;
+  flex: 0 0 auto; font-family: var(--sans); font-weight: 500; font-style: normal;
   font-size: var(--fs-sm); color: var(--seal); padding-top: 2px; letter-spacing: .02em;
 }
 .sense .txt { color: var(--ink); }
@@ -265,7 +267,7 @@ h1, h2, h3, p { margin: 0; }
   border-radius: 0 9px 9px 0; padding: 9px 12px;
   font-size: var(--fs-sm); line-height: 1.62; color: var(--ink-2);
 }
-.quote { font-family: var(--serif); font-size: var(--fs-md); line-height: 1.5; color: var(--ink); }
+.quote { font-family: var(--sans); font-size: var(--fs-md); line-height: 1.55; color: var(--ink); }
 .quote-zh { font-size: var(--fs-sm); color: var(--ink-2); margin-top: 3px; }
 .tipline {
   display: flex; gap: 6px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.55;

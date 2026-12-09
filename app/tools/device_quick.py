@@ -152,10 +152,16 @@ ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 time.sleep(0.9)
 check('再点收起', not ev("""() => document.querySelector('.wrow').classList.contains('open')"""), 'open')
 
-# 连点 5 行，进度应等于 5
+# 连点 5 行，进度应等于 5（每行先滚到视野中间，避免点到被底栏挡住的半截行）
 for i in range(5):
-    b = ev("""(i) => { const r = document.querySelectorAll('.wmain')[i].getBoundingClientRect();
-        return {x: r.left + r.width/2, y: r.top + r.height/2}; }""".replace('(i) =>', '() =>').replace('[i]', '[%d]' % i))
+    b = ev("""() => { const rows = document.querySelectorAll('.wrow');
+        rows[%d].scrollIntoView({block: 'center'});
+        const m = rows[%d].querySelector('.wmain').getBoundingClientRect();
+        const v = document.querySelector('.view').getBoundingClientRect();
+        return {x: m.left + m.width / 2, y: m.top + m.height / 2,
+                inView: m.top >= v.top - 1 && m.bottom <= v.bottom + 1,
+                h: Math.round(m.height)}; }""" % (i, i))
+    check('第 %d 行完整在视野内' % (i + 1), b['inView'], b)
     ws.call('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': b['x'], 'y': b['y']}]})
     time.sleep(0.04)
     ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})

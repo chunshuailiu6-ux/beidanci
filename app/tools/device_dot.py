@@ -137,13 +137,15 @@ def analyze(im):
     mx = sum(p[0] for p in ink) / len(ink)
     my = sum(p[1] for p in ink) / len(ink)
     r_dot = max(((x - mx) ** 2 + (y - my) ** 2) ** .5 for x, y in ink)
+    r_nom = 7.5 * ppc          # 设计值：15px 圆的半径（像素）
 
     def pct(lo, hi):
+        """lo/hi 用「设计半径」的比例，避免个别边缘像素把 r_dot 撑大后判定跑偏"""
         n = t = 0
         for y in range(h):
             for x in range(w):
                 d = ((x - mx) ** 2 + (y - my) ** 2) ** .5
-                if lo * r_dot <= d <= hi * r_dot:
+                if lo * r_nom <= d <= hi * r_nom:
                     t += 1
                     n += 0 if near(px[x, y], PAPER, 20) else 1
         return round(100.0 * n / max(t, 1), 1)
@@ -152,11 +154,21 @@ def analyze(im):
     center = tuple(int(round(sum(px[cx + dx, cy + dy][k] for dx in (-1, 0, 1) for dy in (-1, 0, 1)) / 9))
                    for k in range(3))
     jade_n = sum(1 for y in range(h) for x in range(w)
-                 if near(px[x, y], JADE, 30) and ((x - mx) ** 2 + (y - my) ** 2) ** .5 <= r_dot)
+                 if near(px[x, y], JADE, 30) and ((x - mx) ** 2 + (y - my) ** 2) ** .5 <= r_nom)
+    # 角度覆盖：从圆心朝 36 个方向往外扫，能扫到墨色 → 该方向有环
+    covered = 0
+    for a in range(36):
+        th = a * 3.14159265 / 18
+        for step in range(8, 45):
+            d = step * 0.25 * ppc
+            x = int(round(mx + d * __import__('math').cos(th)))
+            y = int(round(my + d * __import__('math').sin(th)))
+            if 0 <= x < w and 0 <= y < h and not near(px[x, y], PAPER, 20):
+                covered += 1
+                break
     return {'center': center, 'r_css': round(r_dot / ppc, 2), 'offset': round(((mx - gx) ** 2 + (my - gy) ** 2) ** .5, 1),
-            'inner': pct(0.0, 0.45), 'ring': pct(0.8, 1.0),
-            'jade': round(100.0 * jade_n / max(3.1416 * r_dot * r_dot, 1), 1),
-            'area': round(3.1416 * r_dot * r_dot)}
+            'inner': pct(0.0, 0.42), 'angles': covered,
+            'jade': round(100.0 * jade_n / max(3.1416 * r_nom * r_nom, 1), 1)}
 
 
 a_on, a_idle = analyze(img_on), analyze(img_idle)
@@ -168,7 +180,7 @@ check('实心：圆心是玉色', near(a_on['center'], JADE, 40), a_on['center']
 check('实心：里面是满的', a_on['inner'] >= 95, a_on['inner'])
 check('空心：圆心是纸色（中间空的）', near(a_idle['center'], PAPER, 18), a_idle['center'])
 check('空心：里面是空的', a_idle['inner'] <= 10, a_idle['inner'])
-check('空心：边缘有一圈环', a_idle['ring'] >= 55, a_idle['ring'])
+check('空心：边缘一圈都在（36 个方向）', a_idle['angles'] >= 33, a_idle['angles'])
 check('空心：几乎没玉色', a_idle['jade'] <= 3, a_idle['jade'])
 check('实心：玉色铺满', a_on['jade'] >= 90, a_on['jade'])
 on_corner = img_on.load()[2, 2]

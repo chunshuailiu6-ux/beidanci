@@ -11,8 +11,8 @@ android {
         minSdk 24
         // 34：不触发 Android 15 的强制边到边，系统栏由原生显式上色，观感最稳
         targetSdk 34
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
         resConfigs 'zh', 'en'
     }
 

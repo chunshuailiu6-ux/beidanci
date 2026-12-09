@@ -3,13 +3,13 @@
 用 `hongbaoshu_2027_full.json`（2027 考研英语红宝书，6549 词 / 95 单元）做的手机背单词 App。
 单 Activity + WebView 壳，页面、字体、数据全部打包进 APK，**不联网、不申请任何运行时权限**。
 
-安装包：`dist/beidanci-1.4.apk`（0.52 MB，已签名，包名 `com.beidanci.app`，支持 Android 7.0+）
+安装包：`dist/beidanci-1.5.apk`（0.52 MB，已签名，包名 `com.beidanci.app`，支持 Android 7.0+）
 
 ---
 
 ## 一、装到手机上
 
-1. 把 `dist/beidanci-1.4.apk` 传到手机（微信文件传输 / USB / 网盘都行）。
+1. 把 `dist/beidanci-1.5.apk` 传到手机（微信文件传输 / USB / 网盘都行）。
 2. 在文件管理器里点开它，按提示允许「安装未知应用」。
 3. 装完桌面图标叫「背单词」，红底白字「红」印章。
 
@@ -65,14 +65,14 @@ app/
 │   ├── js/store.js           状态层：收藏(多本)、记忆排期、设置、防抖落盘
 │   ├── js/app.js             视图与交互：列表/详情/单词本/搜索/我的
 │   ├── data/words.js         生成物：window.__DICT__ = {g,u,w}
-│   └── fonts/                Instrument Serif（词头衬线，含斜体）
+│   └── fonts/                Instrument Serif（标题/页码用，含斜体；词头走系统无衬线）
 ├── android/                  ← Gradle 工程（AGP 8.13.1 / Gradle 8.13 / JDK 21）
 │   └── app/src/main/
 │       ├── java/com/beidanci/app/MainActivity.java   WebView 壳 + 原生桥
 │       ├── AndroidManifest.xml
 │       └── res/              图标、主题（浅/深两套）、文案
 ├── tools/                    ← 数据生成 + 验证脚本
-├── dist/beidanci-1.4.apk     ← 成品
+├── dist/beidanci-1.5.apk     ← 成品
 └── dist/preview-*.png        ← 预览图
 ```
 
@@ -89,7 +89,7 @@ app/
 | 词库载体 | `window.__DICT__` 全局变量 | `words.js` 1.3 MB | 免 `fetch`（`file://` 下跨域会挂），启动时一次解析 |
 | 持久化 | 原生 JSON 文件 + `@JavascriptInterface` | `files/state.json` | 收藏/进度/设置；不依赖 localStorage，卸载前可被备份桥直接读走 |
 | 备份通道 | MediaStore + SAF + 剪贴板 | Android 10+ | 导出到 `下载/beidanci`、系统选择器回读、跨重装搬运 |
-| 字体 | Instrument Serif（自带 TTF） | 2 个文件 138 KB | 英文词头/标题；中文走系统宋体栈 |
+| 字体 | 词头/音标/例句用系统无衬线（Roboto → Noto Sans），标题页码用自带 Instrument Serif | 2 个 TTF，138 KB | 英文一律方正无衬线、不斜体；中文标题走宋体栈 |
 | 构建 | Gradle 8.13 + AGP 8.13.1 + JDK 21（source 17） | 无 wrapper，`minifyEnabled false` | 打出 0.52 MB 的 release APK，`beidanci.jks` 签名 |
 | 验证 | Playwright（Chromium）+ 自写 CDP 客户端 + Pillow + adb | 桌面 + 真机 | 几何/对比度断言、真实触摸、像素统计——不靠肉眼看图 |
 
@@ -122,7 +122,7 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
   -p 'D:\beidanci\app\android' assembleRelease --no-daemon --console=plain
 ```
 
-产物：`android/app/build/outputs/apk/release/app-release.apk`，复制到 `dist/beidanci-1.4.apk`。
+产物：`android/app/build/outputs/apk/release/app-release.apk`，复制到 `dist/beidanci-1.5.apk`。
 
 - 签名：`android/app/beidanci.jks`，别名/库口令/密钥口令都是 `beidanci`（12000 天）。**换密钥会导致覆盖安装失败**，务必留着。
 - `targetSdk 34`：这样 Android 15 不会强制边到边，状态栏/导航栏颜色由原生 `applyChrome()` 显式跟随主题，观感最稳。
@@ -138,6 +138,7 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 | `tools/device_check.py` | 真机/模拟器端到端：装包 → CDP 驱动 30+ 断言 → 截图像素分析 → 冷启持久化 |
 | `tools/device_quick.py` | 真机触摸验证「点整行=学会」+ 右下角「展开」按钮 + 进度条热更新 + 撤销 + 冷启保持 |
 | `tools/audit_quick.py` | 浏览器端同项验证（含两种视口、按钮不压星标/圆圈、展开后按钮不跑位、行高不撑大） |
+| `tools/audit_font.py` | 字体验收：词头/音标/例句无衬线、音标不斜体、行高不被撑开、窄屏省略规则 |
 | `tools/device_groups.py` | 真机确认板块/补充词单元可进入、标题不错位 |
 | `tools/verify_groups.py` | 浏览器端板块与补充词回归（四个板块标题逐个核对） |
 | `tools/audit_delbook.py` | 删本语义回归：进度不动、次数递减、撤销整本还原（含顺序）、落盘 |
@@ -155,6 +156,8 @@ $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 浏览器侧要先起静态服务：`python -m http.server 8765 --directory app/www`，脚本访问 `http://127.0.0.1:8765`。
 
 ## 八、已知情况
+
+- **极窄屏（≈288px 宽）下个别长音标会被省略号截断**：词头永远完整，音标只在放不下时省略，完整音标在展开详情里（UK/US 都有）。正常手机（≈390px 以上）不会触发。
 
 - 车机镜像（`Car on x86_64`）的 SystemUI 把状态栏/导航栏画成不透明黑带，系统设置页也一样，属于镜像特性；真机上系统栏会跟页面同色。
 - 该镜像上 `adb shell pm clear` 是空操作（清完数据还在），所以 `device_check.py` 改用 App 内的 `Store.reset()` + 重新加载来重置。

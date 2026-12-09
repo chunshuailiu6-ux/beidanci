@@ -361,8 +361,8 @@
     var uk = D.uk(w), us = D.us(w);
     if (uk || us) {
       h += '<div class="dsec"><div class="cap">音标</div><div class="sense">'
-        + '<span class="pos">UK</span><span class="txt" style="font-family:var(--serif);font-style:italic">' + esc(uk || '—') + '</span>'
-        + '<span class="pos" style="margin-left:12px">US</span><span class="txt" style="font-family:var(--serif);font-style:italic">' + esc(us || '—') + '</span>'
+        + '<span class="pos">UK</span><span class="txt" style="font-family:var(--sans)">' + esc(uk || '—') + '</span>'
+        + '<span class="pos" style="margin-left:12px">US</span><span class="txt" style="font-family:var(--sans)">' + esc(us || '—') + '</span>'
         + '</div></div>';
     }
 
@@ -374,7 +374,7 @@
         + (D.exZh(w) ? '<div class="quote-zh">' + esc(D.exZh(w)) + '</div>' : '') + '</div>';
     }
     if (D.syn(w)) {
-      h += '<div class="dsec"><div class="cap">同义替换</div><div class="sense"><span class="txt" style="font-family:var(--serif);font-style:italic;color:var(--ink-2)">' + esc(D.syn(w)) + '</span></div></div>';
+      h += '<div class="dsec"><div class="cap">同义替换</div><div class="sense"><span class="txt" style="font-family:var(--sans);color:var(--ink-2)">' + esc(D.syn(w)) + '</span></div></div>';
     }
     if (D.note(w)) {
       h += '<div class="dsec"><div class="tipline"><em>关联</em><span>' + esc(D.note(w)) + '</span></div></div>';
@@ -748,7 +748,7 @@
     }).join('');
 
     openSheet('<div class="sheet-hd"><h3>收藏到单词本</h3>'
-      + '<p>' + esc(D.word(w)) + ' · 已被收藏 <b id="favcnt" style="font-family:var(--serif);font-weight:400">' + cnt + '</b> 次</p></div>'
+      + '<p>' + esc(D.word(w)) + ' · 已被收藏 <b id="favcnt" style="font-family:var(--sans);font-weight:500">' + cnt + '</b> 次</p></div>'
       + '<div class="sheet-body">' + body
       + '<div class="empty" style="padding:20px 24px 8px"><p style="font-size:12px">勾选多个本，收藏次数就会累加。</p></div></div>'
       + '<div class="sheet-foot"><button class="btnline" data-act="pick-new" data-idx="' + idx + '">＋ 新建单词本并收藏</button></div>');
