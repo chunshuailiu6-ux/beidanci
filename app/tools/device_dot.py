@@ -61,13 +61,20 @@ def restart():
 
 
 def rect_of(ws, i):
-    return ev(ws, """() => {
-        const d = document.querySelectorAll('.wrow')[%d].querySelector('.wq-dot');
-        const b = d.getBoundingClientRect();
-        const cs = getComputedStyle(d);
-        return {x: b.left, y: b.top, s: b.width, on: d.classList.contains('on'),
-                fill: cs.backgroundColor, ring: cs.borderTopWidth, ringColor: cs.borderTopColor};
-    }""" % i)
+    # 按下时 CSS 有个 scale(.78) 的按压反馈，等它回到 1 再量，否则量到 11.7px
+    for _ in range(20):
+        r = ev(ws, """() => {
+            const d = document.querySelectorAll('.wrow')[%d].querySelector('.wq-dot');
+            const b = d.getBoundingClientRect();
+            const cs = getComputedStyle(d);
+            return {x: b.left, y: b.top, s: b.width, on: d.classList.contains('on'),
+                    fill: cs.backgroundColor, ring: cs.borderTopWidth, ringColor: cs.borderTopColor,
+                    tf: cs.transform};
+        }""" % i)
+        if r['tf'] in ('none', 'matrix(1, 0, 0, 1, 0, 0)') or r['s'] > 14.5:
+            return r
+        time.sleep(0.15)
+    return r
 
 
 def grab(ws, r, pad=5.0, scale=6):

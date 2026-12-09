@@ -185,6 +185,10 @@ info('当前焦点', focus)
 check('能拉起文件选择器', 'documentsui' in focus.lower(), focus[:120])
 sh('shell', 'input', 'keyevent', '4')
 time.sleep(1)
+# 一次返回有时关不掉，别把文件选择器留给下一个脚本
+sh('shell', 'input', 'keyevent', '4')
+time.sleep(0.6)
+sh('shell', 'am', 'force-stop', 'com.android.car.documentsui')
 
 ws.close()
 print('\n失败项：' + (', '.join(FAIL) if FAIL else '无'))

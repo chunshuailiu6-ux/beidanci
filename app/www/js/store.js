@@ -250,7 +250,7 @@ window.Store = (function () {
   function mark(idx) { return !!review(idx, 0); }
   function dueNow(idx) {
     var r = state.rev[idx];
-    return !!r && r.ivl > 0 && r.due <= Date.now();
+    return !!r && r.due <= Date.now();
   }
 
   function stats() {
@@ -259,7 +259,7 @@ window.Store = (function () {
     keys.forEach(function (k) {
       var r = state.rev[k];
       if (r.s === 1) fuzzy++;
-      if (r.ivl > 0 && r.due <= Date.now()) due++;
+      if (r.due <= Date.now()) due++;
     });
     return {
       flagged: flagged, fuzzy: fuzzy, due: due,

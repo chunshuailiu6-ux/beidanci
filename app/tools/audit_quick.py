@@ -222,6 +222,20 @@ with sync_playwright() as p:
         check('%s 生词筛选只留标过的词' % tag, sp['rows'] == 3 and sp['on'], sp)
         pg.locator('.fbtn[data-f="all"]').click()
         pg.wait_for_timeout(400)
+
+        # 「我的」页的四个数要和列表口径对得上
+        pg.locator('.tab[data-tab="me"]').click()
+        pg.wait_for_timeout(600)
+        st = pg.evaluate("""() => [...document.querySelectorAll('.stat')].map(e => ({
+            k: e.querySelector('span').textContent, v: +e.querySelector('b').textContent}))""")
+        print('   我的:', json.dumps(st, ensure_ascii=False))
+        d = {x['k']: x['v'] for x in st}
+        size = pg.evaluate("""() => window.Dict.size""")
+        flagged = pg.evaluate("""() => Object.keys(window.Store.s().rev).length""")
+        check('%s 我的：已学 = 词库 − 生词' % tag, d.get('已学词条') == size - flagged, (d, size, flagged))
+        check('%s 我的：生词数对得上' % tag, d.get('生词') == flagged, (d.get('生词'), flagged))
+        pg.locator('.tab[data-tab="study"]').click()
+        pg.wait_for_timeout(500)
         pg.close()
 
     b.close()
