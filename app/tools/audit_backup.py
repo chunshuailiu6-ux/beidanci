@@ -35,11 +35,11 @@ with sync_playwright() as p:
     pg.reload()
     pg.wait_for_timeout(900)
 
-    # 造点数据：3 个已学 + 1 个词收进两个本
+    # 造点数据：3 个生词标记 + 1 个词收进两个本
     pg.evaluate("""() => {
         window.Store.reset();
         const ids = window.Dict.wordsInUnit(window.Dict.unitsOfGroup(0)[0].ui).slice(0, 3).map(w => w[0]);
-        ids.forEach(i => window.Store.review(i, 2));
+        ids.forEach(i => window.Store.mark(i));
         window.Store.toggleFav(ids[0], 'b1');
         window.Store.toggleFav(ids[0], 'b2');
         window.Store.set({perPage: 30});
@@ -60,7 +60,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     sheet_txt = pg.locator('.sheet').inner_text()
     print('导出弹层:', sheet_txt.replace('\n', ' | ')[:120])
-    check('弹层显示统计', '已学 3' in sheet_txt and 'KB' in sheet_txt, sheet_txt[:80])
+    check('弹层显示统计', '生词 3' in sheet_txt and 'KB' in sheet_txt, sheet_txt[:80])
     pg.locator('[data-act="bk-do-save"]').click()
     pg.wait_for_timeout(600)
     toast1 = pg.locator('.toast').inner_text()
@@ -105,7 +105,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     confirm_txt = pg.locator('.sheet').inner_text()
     print('确认框:', confirm_txt.replace('\n', ' | ')[:110])
-    check('确认框说明覆盖内容', '覆盖' in confirm_txt and '3 词' in confirm_txt, confirm_txt[:90])
+    check('确认框说明覆盖内容', '覆盖' in confirm_txt and '生词 3 个' in confirm_txt, confirm_txt[:90])
     pg.locator('[data-act="prompt-ok"]').click()
     pg.wait_for_timeout(900)
     restored = snap(pg)

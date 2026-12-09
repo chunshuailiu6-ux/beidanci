@@ -142,7 +142,7 @@
       var u = currentUnit();
       list = u ? D.wordsInUnit(u.ui) : [];
     }
-    if (study.filter === 'new') list = list.filter(function (w) { return !S.reviewed(w[0]); });
+    if (study.filter === 'sp') list = list.filter(function (w) { return S.isMarked(w[0]); });
     else if (study.filter === 'fav') list = list.filter(function (w) { return S.favCount(w[0]) > 0; });
     return list;
   }
@@ -157,10 +157,11 @@
     return u ? D.wordsInUnit(u.ui) : [];
   }
 
+  /* 已学 = 全部 − 生词：默认全已学，标一个生词就减一 */
   function progress() {
-    var all = scopeWords(), learned = 0;
-    for (var i = 0; i < all.length; i++) if (S.reviewed(all[i][0])) learned++;
-    return { learned: learned, total: all.length };
+    var all = scopeWords(), marked = 0;
+    for (var i = 0; i < all.length; i++) if (S.isMarked(all[i][0])) marked++;
+    return { marked: marked, learned: all.length - marked, total: all.length };
   }
 
   /* 标记后只更新头部进度条，不整页重绘（保住滚动位置和展开状态） */
@@ -170,7 +171,8 @@
     var bar = $('#view .hd-meta .bar > i');
     var cnt = $('#view .hd-meta .counts');
     if (bar) bar.style.width = pct + '%';
-    if (cnt) cnt.innerHTML = '已学 <b>' + p.learned + '</b> / ' + p.total;
+    if (cnt) cnt.innerHTML = '已学 <b>' + p.learned + '</b> / ' + p.total
+      + (p.marked ? ' · 生词 ' + p.marked : '');
   }
 
   /* ===================== 备份：导出 / 导入 ===================== */
@@ -250,7 +252,7 @@
     var st = S.stats();
     var json = JSON.stringify(S.exportObj());
     openSheet('<div class="sheet-hd"><h3>导出备份</h3>'
-      + '<p>收藏 ' + st.favs + ' 次 · 已学 ' + st.learned + ' 词 · 单词本 ' + st.books
+      + '<p>收藏 ' + st.favs + ' 次 · 生词 ' + st.flagged + ' 个 · 单词本 ' + st.books
       + ' 本 · 约 ' + bkKB(json.length) + '</p></div>'
       + '<div class="sheet-body">'
       + '<button class="pickitem" data-act="bk-do-save"><span class="tick">↓</span>'
@@ -293,8 +295,8 @@
     var revN = obj.rev ? Object.keys(obj.rev).length : 0;
     var bk = Array.isArray(obj.books) ? obj.books.length : 0;
     confirmSheet('用这份备份覆盖当前数据？',
-      (src ? src + '：' : '') + '备份里 收藏 ' + favN + ' 词 · 已学 ' + revN + ' 词 · 单词本 ' + bk + ' 本；'
-      + '当前 收藏 ' + Object.keys(S.s().fav).length + ' 词 · 已学 ' + S.stats().learned + ' 词。覆盖后无法撤销。',
+      (src ? src + '：' : '') + '备份里 收藏 ' + favN + ' 词 · 生词 ' + revN + ' 个 · 单词本 ' + bk + ' 本；'
+      + '当前 收藏 ' + Object.keys(S.s().fav).length + ' 词 · 生词 ' + S.stats().flagged + ' 个。覆盖后无法撤销。',
       '确认恢复', function () {
         try {
           var r = S.importObj(obj);
@@ -302,7 +304,7 @@
           applyTheme();
           stack = [{ name: 'study' }];
           paint();
-          toast('已恢复 ' + r.learned + ' 词进度 · ' + r.books + ' 本单词本');
+          toast('已恢复 ' + r.flagged + ' 个生词标记 · ' + r.books + ' 本单词本');
         } catch (e) {
           toast('恢复失败：' + e.message);
         }
@@ -384,9 +386,9 @@
     }
 
     h += '<div class="marks">'
-      + '<button class="mk' + (S.reviewed(idx) && r.s === 0 ? ' on' : '') + '" data-act="mark" data-g="0" data-idx="' + idx + '">不认识</button>'
-      + '<button class="mk' + (r.s === 1 ? ' on' : '') + '" data-act="mark" data-g="1" data-idx="' + idx + '">模糊</button>'
-      + '<button class="mk' + (r.s === 2 ? ' on' : '') + '" data-act="mark" data-g="2" data-idx="' + idx + '">认识</button>'
+      + '<button class="mk' + (S.isMarked(idx) && r.s !== 1 ? ' on' : '') + '" data-act="mark" data-g="0" data-idx="' + idx + '">不认识</button>'
+      + '<button class="mk' + (S.isMarked(idx) && r.s === 1 ? ' on' : '') + '" data-act="mark" data-g="1" data-idx="' + idx + '">模糊</button>'
+      + '<button class="mk' + (!S.isMarked(idx) ? ' on' : '') + '" data-act="mark" data-g="2" data-idx="' + idx + '">认识</button>'
       + '</div>'
       + '<button class="speak" data-act="speak" data-idx="' + idx + '">' + SVG.sound + '朗读发音</button>'
       + '<div class="tipline" style="border-top:0;padding-top:11px;margin-top:2px;opacity:.85">'
@@ -398,12 +400,12 @@
   function rowHTML(w, i, pos) {
     var idx = w[0];
     var cnt = S.favCount(idx);
-    var done = S.reviewed(idx);
+    var done = S.isMarked(idx);
     var ph = phoneOf(w);
     var opens = !!openSet[idx];
     return '<li class="wrow' + (cnt ? ' fav' : '') + (done ? ' done' : '') + (opens ? ' open' : '') + '" data-idx="' + idx + '" style="--d:' + Math.min(i * 15, 260) + 'ms">'
       + '<div class="wmain" data-act="quick-done" data-idx="' + idx + '" role="button" tabindex="0"'
-      + ' aria-label="' + (done ? '取消学会标记' : '标记为学会') + '">'
+      + ' aria-label="' + (done ? '取消生词标记' : '标记为生词') + '">'
       + '<span class="widx">' + pad2(pos || (i + 1)) + '</span>'
       + '<div class="wbody">'
       + '<div class="whead"><span class="wh">' + esc(D.word(w)) + '</span>'
@@ -421,6 +423,10 @@
 
   function listHTML(words, startAt) {
     if (!words.length) {
+      if (study.filter === 'sp') {
+        return '<div class="empty"><div class="glyph">生</div><h3>还没有标生词</h3>'
+          + '<p>点任意一行，右边空心圈变成实心，就算标了生词；上面的「已学」会减一，再点一下取消。</p></div>';
+      }
       return '<div class="empty"><div class="glyph">空</div><h3>这一组没有词</h3>'
         + '<p>换个筛选条件，或者翻到别的单元看看。</p></div>';
     }
@@ -465,7 +471,6 @@
     totalWords = pr.total;
     learned = pr.learned;
     var pct = totalWords ? Math.round(learned / totalWords * 100) : 0;
-
     var pill = '';
     if (study.type === 'unit') {
       var cu = currentUnit();
@@ -474,7 +479,7 @@
       pill = '<button class="pill" data-act="pick-unit">' + (totalWords ? '共 ' + totalWords + ' 词' : '空本') + SVG.chevD + '</button>';
     }
 
-    var filters = [['all', '全部'], ['new', '未学'], ['fav', '已收藏']].map(function (f) {
+    var filters = [['all', '全部'], ['sp', '生词'], ['fav', '已收藏']].map(function (f) {
       return '<button class="fbtn' + (study.filter === f[0] ? ' on' : '') + '" data-act="filter" data-f="' + f[0] + '">' + f[1] + '</button>';
     }).join('');
 
@@ -484,7 +489,8 @@
         + '<button class="iconbtn" data-act="go" data-view="me" aria-label="我的">' + SVG.gear + '</button>')
       + '<div class="hd-title"><h1>' + esc(title) + '</h1>' + pill + '</div>'
       + '<div class="hd-meta"><div class="bar"><i style="width:' + pct + '%"></i></div>'
-      + '<div class="counts">已学 <b>' + learned + '</b> / ' + totalWords + '</div></div>'
+      + '<div class="counts">已学 <b>' + learned + '</b> / ' + totalWords
+      + (pr.marked ? ' · 生词 ' + pr.marked : '') + '</div></div>'
       + '<div class="filters">' + filters + '</div>'
       + '</header>'
       + listHTML(slice, study.page * per)
@@ -580,8 +586,8 @@
       + '<div style="height:12px"></div></header>'
       + '<div class="sect"><h2>学习进度</h2></div>'
       + '<div class="stats">'
-      + '<div class="stat hi"><b>' + st.learned + '</b><span>已学词条</span></div>'
-      + '<div class="stat"><b>' + st.mastered + '</b><span>已掌握</span></div>'
+      + '<div class="stat hi"><b>' + (D.size - st.flagged) + '</b><span>已学词条</span></div>'
+      + '<div class="stat"><b>' + st.flagged + '</b><span>生词</span></div>'
       + '<div class="stat"><b>' + st.due + '</b><span>待复习</span></div>'
       + '<div class="stat"><b>' + st.favs + '</b><span>累计收藏</span></div>'
       + '</div>'
@@ -700,19 +706,19 @@
 
   function syncMark(idx) {
     var r = S.revOf(idx) || {};
-    var learned = S.reviewed(idx) && r.s === 2;
+    var marked = S.isMarked(idx);
     $$('.wrow[data-idx="' + idx + '"] .mk').forEach(function (b) {
       var g = +b.dataset.g;
-      b.classList.toggle('on', g === 2 ? r.s === 2 : (g === 1 ? r.s === 1 : (S.reviewed(idx) && r.s === 0)));
+      b.classList.toggle('on', g === 2 ? !marked : (g === 1 ? marked && r.s === 1 : marked && r.s !== 1));
     });
     $$('.wrow[data-idx="' + idx + '"] .wq-dot').forEach(function (d) {
-      d.classList.toggle('on', learned);
+      d.classList.toggle('on', marked);
     });
     $$('.wrow[data-idx="' + idx + '"] .wmain').forEach(function (m) {
-      m.setAttribute('aria-label', learned ? '取消学会标记' : '标记为学会');
+      m.setAttribute('aria-label', marked ? '取消生词标记' : '标记为生词');
     });
     $$('.wrow[data-idx="' + idx + '"]').forEach(function (r2) {
-      r2.classList.toggle('done', S.reviewed(idx));
+      r2.classList.toggle('done', marked);
     });
   }
 
@@ -761,7 +767,8 @@
         + esc(g.name) + '<small>' + g.count + '</small></button>';
     }).join('');
     var units = D.unitsOfGroup(gi).map(function (u) {
-      var done = D.wordsInUnit(u.ui).filter(function (w) { return S.reviewed(w[0]); }).length;
+      var ws = D.wordsInUnit(u.ui);
+      var done = ws.length - ws.filter(function (w) { return S.isMarked(w[0]); }).length;
       return '<button class="uchip' + (u.ui === study.ui && study.type === 'unit' ? ' on' : '') + '" data-act="pick-unit-go" data-ui="' + u.ui + '">'
         + esc(u.name) + '<small>' + done + '/' + u.count + '</small></button>';
     }).join('');
@@ -852,23 +859,22 @@
       }
       case 'mark': {
         var g = +t.dataset.g;
-        S.review(idx, g);
+        if (g === 2) { S.unmark(idx); toast('已标为「已学」'); }
+        else { S.review(idx, g); toast(g === 1 ? '已标为生词 · 模糊' : '已标为生词 · 不认识'); }
         syncMark(idx);
         updateProgress();
         haptic();
-        toast(['标记：不认识', '标记：模糊', '标记：认识'][g]);
         break;
       }
       case 'quick-done': {
-        // 整行都是「学会」的点击区，但滑动（翻页/滚动）不能算数，否则一划就误标
+        // 整行都是「标生词」的点击区，但滑动（翻页/滚动）不能算数，否则一划就误标
         if (t.classList.contains('wmain') && Date.now() - lastDragAt < 260) break;
-        var wasDone = S.reviewed(idx) && (S.revOf(idx) || {}).s === 2;
-        if (wasDone) {
-          S.unreview(idx);
-          toast('已取消「学会」');
+        if (S.isMarked(idx)) {
+          S.unmark(idx);
+          toast('已取消生词标记');
         } else {
-          S.review(idx, 2);
-          toast('标记：学会');
+          S.mark(idx);
+          toast('已标为生词 · 已学 −1');
         }
         syncMark(idx);
         updateProgress();

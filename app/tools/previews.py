@@ -72,7 +72,7 @@ ev(ws, """() => {
     S.addFav(rows[3], b1);
     S.addFav(rows[5], b1);
     S.addFav(rows[7], b2);
-    S.review(rows[0], 2); S.review(rows[3], 1); S.review(rows[5], 0);
+    S.mark(rows[0]); S.review(rows[3], 1); S.review(rows[5], 0);
     const nb = S.createBook('写作替换词');
     S.addFav(rows[9], nb.id); S.addFav(rows[11], nb.id); S.addFav(rows[13], nb.id);
     S.flush();

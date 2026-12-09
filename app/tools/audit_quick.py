@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""验证：点整行 = 学会（不展开）；右下角「展开」按钮单独管展开；进度条即时更新"""
+"""验证新模型：默认全部「已学」；点整行 = 标生词（圆变实心、已学 −1、进度条退回一格）
+   右下角「展开」按钮单独管展开，不影响生词标记"""
 import json
 import sys
 
@@ -19,9 +20,12 @@ def check(name, ok, detail=''):
 def head(pg):
     return pg.evaluate("""() => {
         const r = document.querySelector('.wrow');
+        const txt = document.querySelector('.hd-meta .counts').textContent.trim();
+        const m = txt.match(/已学\\s*(\\d+)\\s*\\/\\s*(\\d+)/) || [];
         return {
-            counts: document.querySelector('.hd-meta .counts').textContent.trim(),
+            counts: txt,
             learned: document.querySelector('.hd-meta .counts b').textContent,
+            total: m[2] || '',
             barW: document.querySelector('.hd-meta .bar > i').style.width,
             barPx: Math.round(document.querySelector('.hd-meta .bar > i').getBoundingClientRect().width),
             rowOpen: r.classList.contains('open'),
@@ -36,6 +40,13 @@ def head(pg):
     }""")
 
 
+def n(x):
+    try:
+        return int(x)
+    except Exception:
+        return -999
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     for vw, vh, tag in ((390, 844, '390×844'), (288, 519, '288×519 小屏')):
@@ -45,41 +56,47 @@ with sync_playwright() as p:
         pg.evaluate("() => { localStorage.clear(); }")
         pg.reload()
         pg.wait_for_timeout(900)
-        pg.evaluate("""() => { window.Store.reset(); window.Store.set({theme:'light', perPage:20}); document.querySelector('.tab[data-tab="study"]').click(); location.reload(); }""")
+        pg.evaluate("""() => { window.Store.reset(); window.Store.set({theme:'light', perPage:20}); location.reload(); }""")
         pg.wait_for_timeout(1200)
 
         h0 = head(pg)
         print('   初始:', json.dumps(h0, ensure_ascii=False))
+        T = n(h0['total'])
         check('%s 无横向溢出' % tag, h0['docW'] <= h0['iw'] + 1, (h0['docW'], h0['iw']))
         check('%s 整行可点（>=44 高）' % tag, h0['rowW'] >= 240 and h0['rowH'] >= 44, (h0['rowW'], h0['rowH']))
-        check('%s 初始未学' % tag, h0['learned'] == '0' and not h0['dotOn'], h0['counts'])
+        check('%s 默认全部已学' % tag, n(h0['learned']) == T and T > 0, h0['counts'])
+        check('%s 默认圆是空心' % tag, not h0['dotOn'], h0['dotOn'])
+        check('%s 默认没生词' % tag, '生词' not in h0['counts'], h0['counts'])
+        check('%s 进度条满格' % tag, h0['barW'] in ('100%',), h0['barW'])
         check('%s 按钮写着「展开」' % tag, h0['chip'] == '展开', h0['chip'])
 
-        # 点整行 → 学会，且不展开
+        # 点整行 → 标生词，且不展开
         pg.locator('.wrow .wmain').first.click()
         pg.wait_for_timeout(500)
         h1 = head(pg)
         print('   点整行:', json.dumps(h1, ensure_ascii=False))
         check('%s 点整行没有展开' % tag, not h1['rowOpen'], h1['rowOpen'])
         check('%s 圆圈变实心' % tag, h1['dotOn'], h1['dotOn'])
-        check('%s 行变已学' % tag, h1['rowDone'], h1['rowDone'])
-        check('%s 进度数字 +1' % tag, h1['learned'] == '1', h1['counts'])
-        check('%s 进度条前进' % tag, h1['barW'] != '' and int(h1['barPx']) > 0, (h1['barW'], h1['barPx']))
+        check('%s 行带上生词标记' % tag, h1['rowDone'], h1['rowDone'])
+        check('%s 已学 −1' % tag, n(h1['learned']) == T - 1, h1['counts'])
+        check('%s 同时显示生词 1' % tag, '生词 1' in h1['counts'], h1['counts'])
+        check('%s 进度条退回一格' % tag, h1['barPx'] < h0['barPx'], (h0['barPx'], h1['barPx']))
 
-        # 再点一下撤销
+        # 再点一下取消
         pg.locator('.wrow .wmain').first.click()
         pg.wait_for_timeout(500)
         h2 = head(pg)
-        check('%s 再点撤销回 0' % tag, h2['learned'] == '0' and not h2['dotOn'], h2['counts'])
+        check('%s 再点恢复已学' % tag, n(h2['learned']) == T and not h2['dotOn'], h2['counts'])
+        check('%s 生词归零' % tag, '生词' not in h2['counts'], h2['counts'])
 
-        # 「展开」按钮：展开 / 收起，且不改变学习状态
+        # 「展开」按钮：展开 / 收起，且不改变标记
         pg.locator('.wrow .wexp').first.click()
         pg.wait_for_timeout(650)
         h3 = head(pg)
         print('   点展开:', json.dumps(h3, ensure_ascii=False))
         check('%s 展开了详情' % tag, h3['rowOpen'], h3['rowOpen'])
         check('%s 按钮变「收起」' % tag, h3['chip'] == '收起', h3['chip'])
-        check('%s 展开不算学会' % tag, h3['learned'] == '0', h3['counts'])
+        check('%s 展开不算生词' % tag, n(h3['learned']) == T, h3['counts'])
         detail_h = pg.evaluate("""() => Math.round(document.querySelector('.wrow .wdetail').getBoundingClientRect().height)""")
         check('%s 详情有高度' % tag, detail_h > 60, detail_h)
         pg.locator('.wrow .wexp').first.click()
@@ -87,10 +104,10 @@ with sync_playwright() as p:
         h4 = head(pg)
         check('%s 再点收起' % tag, not h4['rowOpen'] and h4['chip'] == '展开', (h4['rowOpen'], h4['chip']))
 
-        # 星标不该触发学会
+        # 星标不该触发标记
         pg.locator('.wrow .wstar').first.click()
         pg.wait_for_timeout(500)
-        check('%s 点星标不误标学会' % tag, head(pg)['learned'] == '0', head(pg)['counts'])
+        check('%s 点星标不误标生词' % tag, n(head(pg)['learned']) == T, head(pg)['counts'])
         pg.locator('.sheet-bd').click(position={'x': 8, 'y': 8})
         pg.wait_for_timeout(400)
 
@@ -99,17 +116,25 @@ with sync_playwright() as p:
             pg.locator('.wrow .wmain').nth(i).click()
             pg.wait_for_timeout(280)
         h5 = head(pg)
-        check('%s 连点 3 行 → 已学 3' % tag, h5['learned'] == '3', h5['counts'])
+        check('%s 连点 3 行 → 已学 −3' % tag, n(h5['learned']) == T - 3, h5['counts'])
+        check('%s 连点 3 行 → 生词 3' % tag, '生词 3' in h5['counts'], h5['counts'])
 
-        # 展开面板里的标记也刷新进度
+        # 详情面板的三个标记：不认识 → 生词；认识 → 还原
         row4 = pg.locator('.wrow').nth(4)
         row4.locator('.wexp').click()
         pg.wait_for_timeout(650)
-        before = int(head(pg)['learned'])
+        before = n(head(pg)['learned'])
+        row4.locator('.mk[data-g="0"]').click()
+        pg.wait_for_timeout(400)
+        mid = head(pg)
+        check('%s 面板「不认识」→ 已学 −1' % tag, n(mid['learned']) == before - 1, (before, mid['learned']))
+        check('%s 面板「不认识」→ 圆变实心' % tag,
+              pg.evaluate("""() => document.querySelectorAll('.wrow')[4].querySelector('.wq-dot').classList.contains('on')"""),
+              'dot')
         row4.locator('.mk[data-g="2"]').click()
         pg.wait_for_timeout(400)
         after = head(pg)
-        check('%s 面板标记也刷新进度' % tag, int(after['learned']) == before + 1, (before, after['learned']))
+        check('%s 面板「认识」→ 回到已学' % tag, n(after['learned']) == before, (before, after['learned']))
 
         # 布局：行高不变、展开按钮在右下角、不与星标重叠、展开后位置不动
         geo = pg.evaluate("""() => {
@@ -177,15 +202,26 @@ with sync_playwright() as p:
         print('   对比度:', json.dumps(con, ensure_ascii=False))
         check('%s 空心圈 >=3:1' % tag, con['idle'] >= 3.0, con['idle'])
         check('%s 实心 >=3:1' % tag, con['on'] >= 3.0, con['on'])
-        check('%s 未选是空心' % tag, con['idleBg'] in ('rgba(0, 0, 0, 0)', 'transparent'), con['idleBg'])
+        check('%s 没标是空心' % tag, con['idleBg'] in ('rgba(0, 0, 0, 0)', 'transparent'), con['idleBg'])
         check('%s 圆圈 15px' % tag, con['size'] == ['15px', '15px'], con['size'])
-        check('%s 选中后填色' % tag, con['onFill'] != con['idleBg'] and 'rgb' in con['onFill'], con['onFill'])
+        check('%s 标了填色' % tag, con['onFill'] != con['idleBg'] and 'rgb' in con['onFill'], con['onFill'])
 
         # 刷新后保持
         pg.reload()
         pg.wait_for_timeout(1000)
         h6 = head(pg)
-        check('%s 刷新后进度保持' % tag, h6['learned'] == after['learned'], (h6['learned'], after['learned']))
+        check('%s 刷新后标记保持' % tag, n(h6['learned']) == n(after['learned']), (h6['learned'], after['learned']))
+
+        # 生词筛选：只剩标过的词
+        pg.locator('.fbtn[data-f="sp"]').click()
+        pg.wait_for_timeout(500)
+        sp = pg.evaluate("""() => ({rows: document.querySelectorAll('.wrow').length,
+            on: [...document.querySelectorAll('.wq-dot')].every(d => d.classList.contains('on')),
+            counts: document.querySelector('.hd-meta .counts').textContent.trim()})""")
+        print('   生词筛选:', json.dumps(sp, ensure_ascii=False))
+        check('%s 生词筛选只留标过的词' % tag, sp['rows'] == 3 and sp['on'], sp)
+        pg.locator('.fbtn[data-f="all"]').click()
+        pg.wait_for_timeout(400)
         pg.close()
 
     b.close()

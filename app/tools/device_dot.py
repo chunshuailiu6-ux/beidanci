@@ -8,6 +8,7 @@ import base64
 import io
 import os
 import subprocess
+import re
 import sys
 import time
 
@@ -99,7 +100,11 @@ ws.close()
 ws = restart()      # 干净 DOM，避免上一轮 .on 类残留
 
 r0 = rect_of(ws, 0)
-check('起始未学且空心', not r0['on'] and r0['fill'] == 'rgba(0, 0, 0, 0)', (r0['on'], r0['fill']))
+check('起始未标且空心', not r0['on'] and r0['fill'] == 'rgba(0, 0, 0, 0)', (r0['on'], r0['fill']))
+c0 = ev(ws, """() => document.querySelector('.hd-meta .counts').textContent""")
+start_total = int(re.search(r'/\s*(\d+)', c0).group(1))
+start_learned = int(re.search(r'已学\s*(\d+)', c0).group(1))
+check('起始全已学', start_learned == start_total, c0)
 
 box = ev(ws, """() => { const b = document.querySelector('.wrow .wmain').getBoundingClientRect();
     return {x: b.left + b.width / 2, y: b.top + b.height / 2}; }""")
@@ -111,13 +116,13 @@ time.sleep(0.8)
 
 on = rect_of(ws, 0)
 idle = rect_of(ws, 1)
-print('已学行:', on)
-print('未学行:', idle)
+print('标了生词的行:', on)
+print('没标的行:', idle)
 check('点击后变实心', on['on'] and on['fill'] != 'rgba(0, 0, 0, 0)', on['fill'])
 check('圆圈 15 CSS px', abs(on['s'] - 15) < .05, on['s'])
 check('圆环约 1.5px（按设备像素取整）', 1.2 <= float(on['ring'][:-2]) <= 1.6, on['ring'])
 counts = ev(ws, """() => document.querySelector('.hd-meta .counts').textContent""")
-check('进度 +1', counts.startswith('已学 1'), counts)
+check('已学 −1', int(re.search(r'已学\s*(\d+)', counts).group(1)) == start_learned - 1, counts)
 
 img_on, img_idle = grab(ws, on), grab(ws, idle)
 print('截块尺寸:', img_on.size, img_idle.size)

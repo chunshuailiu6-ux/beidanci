@@ -24,12 +24,13 @@ window.Store = (function () {
     var t = Date.now();
     return {
       v: 1,
+      model: 2,       // 2 = 「默认全部已学，rev 里存的是我标的生词」
       books: [
         { id: 'b1', name: '生词本', created: t },
         { id: 'b2', name: '难词', created: t }
       ],
       fav: {},        // idx -> [{ b: bookId, t: ts }]
-      rev: {},        // idx -> { s, ease, ivl, reps, lapses, due, last }
+      rev: {},        // idx -> { s, ease, ivl, reps, lapses, due, last }；存在即「生词」
       set: { accent: 'us', perPage: 20, theme: 'auto', scale: 1, autoBackup: true, lastAuto: 0 },
       nav: { group: 0, unit: null, page: 0, filter: 'all' }
     };
@@ -58,6 +59,17 @@ window.Store = (function () {
           }).filter(function (x) { return x && x.b; });
         } else { delete st.fav[k]; }
       });
+      // 模型升级：旧版的 rev 存的是「学会了的词」，新版默认人人已学，
+      // 所以只把当时标成「不认识 / 模糊」的词留作生词，标过「认识」的直接算已学。
+      if (st.model !== 2) {
+        Object.keys(st.rev).forEach(function (k) {
+          var r = st.rev[k];
+          if (!r || typeof r !== 'object' || r.s === 2 || r.s === undefined) delete st.rev[k];
+        });
+        st.model = 2;
+        writeRaw(JSON.stringify(st));
+      }
+      if (st.nav.filter === 'new') st.nav.filter = 'sp';
       return st;
     } catch (e) { return base; }
   })();
@@ -197,25 +209,27 @@ window.Store = (function () {
       });
   }
 
-  /* ---------- 复习 / 记忆状态 ---------- */
+  /* ---------- 生词标记 / 记忆状态 ----------
+     模型（v2，2026-02 起）：默认「所有词都已学」，进度 = 总数 − 生词数。
+     state.rev[idx] 存在 = 我把它标成了生词（列表右边圆圈变实心）。
+     s: 0 不认识 / 1 模糊；标成生词的同时排一次复习（ivl 0 / 1 天）。 */
   var STEPS = [1, 2, 4, 7, 15, 30, 60, 120];
   function revOf(idx) { return state.rev[idx] || null; }
-  function reviewed(idx) { return !!state.rev[idx]; }
-  /* 撤销标记（列表页「学会」按钮再点一下即可取消） */
-  function unreview(idx) {
+  function isMarked(idx) { return !!state.rev[idx]; }
+  /* 取消生词标记 → 回到「已学」 */
+  function unmark(idx) {
     if (!state.rev[idx]) return false;
     delete state.rev[idx];
     save();
     return true;
   }
+  /* 标为生词并排复习：grade 0 不认识 / 1 模糊 / 2 = 取消标记 */
   function review(idx, grade) {
+    if (grade === 2) return unmark(idx);
     var r = state.rev[idx] || { s: 0, ease: 2.5, ivl: 0, reps: 0, lapses: 0, due: 0, last: 0 };
     var now = Date.now();
     r.reps += 1;
-    if (grade === 2) {
-      r.s = 2;
-      r.ivl = STEPS[Math.min(r.reps - 1, STEPS.length - 1)];
-    } else if (grade === 1) {
+    if (grade === 1) {
       r.s = 1;
       r.ivl = 1;
       r.ease = Math.max(1.3, r.ease - 0.15);
@@ -232,6 +246,8 @@ window.Store = (function () {
     save();
     return r;
   }
+  /* 点一下整行：标 / 取消「生词」 */
+  function mark(idx) { return !!review(idx, 0); }
   function dueNow(idx) {
     var r = state.rev[idx];
     return !!r && r.ivl > 0 && r.due <= Date.now();
@@ -239,17 +255,15 @@ window.Store = (function () {
 
   function stats() {
     var keys = Object.keys(state.rev);
-    var learned = keys.length, mastered = 0, fuzzy = 0, due = 0, marks = { 0: 0, 1: 0, 2: 0 };
+    var flagged = keys.length, fuzzy = 0, due = 0;
     keys.forEach(function (k) {
       var r = state.rev[k];
-      marks[r.s] = (marks[r.s] || 0) + 1;
-      if (r.s === 2 && r.ivl >= 15) mastered++;
       if (r.s === 1) fuzzy++;
       if (r.ivl > 0 && r.due <= Date.now()) due++;
     });
     return {
-      learned: learned, mastered: mastered, fuzzy: fuzzy, due: due,
-      marks: marks, favs: favTotal(), books: state.books.length
+      flagged: flagged, fuzzy: fuzzy, due: due,
+      favs: favTotal(), books: state.books.length
     };
   }
 
@@ -281,6 +295,14 @@ window.Store = (function () {
     Object.keys(next.rev).forEach(function (k) {
       if (!/^\d+$/.test(k) || !next.rev[k] || typeof next.rev[k] !== 'object') delete next.rev[k];
     });
+    // 旧备份（model 1）里 rev 存的是「学会」，转成「生词」模型
+    if (obj.model !== 2) {
+      Object.keys(next.rev).forEach(function (k) {
+        var r = next.rev[k];
+        if (r.s === 2 || r.s === undefined) delete next.rev[k];
+      });
+    }
+    next.model = 2;
     next.books = next.books.filter(function (b) { return b && typeof b.id === 'string'; });
     if (!next.books.length) next.books = base.books;
 
@@ -290,7 +312,7 @@ window.Store = (function () {
     return {
       favWords: Object.keys(next.fav).length,
       favTimes: favTotal(),
-      learned: Object.keys(next.rev).length,
+      flagged: Object.keys(next.rev).length,
       books: next.books.length
     };
   }
@@ -313,7 +335,7 @@ window.Store = (function () {
     snapshotBook: snapshotBook, restoreBook: restoreBook,
     favCount: favCount, booksOf: booksOf, inBook: inBook, addFav: addFav, removeFav: removeFav,
     toggleFav: toggleFav, bookWords: bookWords, favTotal: favTotal, allFavIdx: allFavIdx,
-    revOf: revOf, reviewed: reviewed, review: review, unreview: unreview, dueNow: dueNow,
+    revOf: revOf, isMarked: isMarked, review: review, mark: mark, unmark: unmark, dueNow: dueNow,
     stats: stats, exportObj: exportObj, importObj: importObj,
     set: set, nav: nav, reset: reset
   };

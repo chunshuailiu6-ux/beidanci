@@ -41,7 +41,7 @@ with sync_playwright() as p:
         S.reset();
         const ids = D.wordsInUnit(D.unitsOfGroup(0)[0].ui).slice(0, 3).map(w => w[0]);
         const [w1, w2, w3] = ids;
-        S.review(w1, 2); S.review(w2, 2); S.review(w3, 1);
+        S.mark(w1); S.mark(w2); S.review(w3, 1);
         S.addFav(w1, 'b1');            // 只在生词本
         S.addFav(w2, 'b1'); S.addFav(w2, 'b2');   // 两个本
         S.addFav(w3, 'b2');            // 只在难词

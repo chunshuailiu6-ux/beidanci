@@ -30,11 +30,19 @@ def check(name, ok, detail=''):
 
 def conn():
     pid = sh('shell', 'pidof', PKG)
-    if not pid:
+    for i in range(20):
+        if pid:
+            break
+        if i % 3 == 2:
+            sh('shell', 'input', 'keyevent', '4')      # 别的 App / 文件选择器挡住了，按返回
+            time.sleep(1)
         sh('shell', 'am', 'start', '-n', PKG + '/.MainActivity')
-        time.sleep(5)
+        time.sleep(2)
         pid = sh('shell', 'pidof', PKG)
-    sh('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid.split()[0])
+    if not pid:
+        raise RuntimeError('App 起不来：' + sh('shell', 'dumpsys', 'activity', 'activities')[:400])
+    pid = pid.split()[0]
+    sh('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid)
     for _ in range(12):
         try:
             ws = WS(first_page()['webSocketDebuggerUrl'])
@@ -54,7 +62,9 @@ def snap():
     return ev("""() => {
         const rows = [...document.querySelectorAll('.wrow')];
         const S = window.Store;
+        const txt = document.querySelector('.hd-meta .counts').textContent.trim();
         return {learned: +document.querySelector('.hd-meta .counts b').textContent,
+                total: +((txt.match(/\\/\\s*(\\d+)/) || [0, 0])[1]),
                 done: rows.filter(r => r.classList.contains('done')).length,
                 favs: rows.filter(r => r.classList.contains('fav')).length,
                 revs: rows.filter(r => S.revOf(+r.dataset.idx)).length,
@@ -77,7 +87,7 @@ ws = conn()
 # 造点数据：学 3 个词、建一个单词本并收 2 个词
 ev("""() => { const S = window.Store; S.reset();
     const ids = [...document.querySelectorAll('.wrow')].slice(0, 3).map(r => +r.dataset.idx);
-    ids.forEach(i => S.review(i, 2));
+    ids.forEach(i => S.mark(i));
     const b = S.createBook('升级测试本');
     S.toggleFav(ids[0], b.id); S.toggleFav(ids[1], b.id);
     S.flush(); return 1; }""")
@@ -89,7 +99,7 @@ time.sleep(0.8)
 
 before = snap()
 print('升级前:', before)
-check('准备数据：已学 3', before['learned'] == 3, before['learned'])
+check('准备数据：3 个生词标记', before['revs'] == 3 and before['learned'] == before['total'] - 3, before)
 check('准备数据：本里有 2 个', '升级测试本:2' in before['books'], before['books'])
 print('版本:', version())
 
@@ -110,7 +120,7 @@ check('复习记录保留', after['revs'] == before['revs'], (before['revs'], af
 check('收藏保留', after['favs'] == before['favs'], (before['favs'], after['favs']))
 check('单词本保留', after['books'] == before['books'], (before['books'], after['books']))
 print('新版本:', version())
-check('版本号是 1.4', any('1.4' in l for l in version()), version())
+check('版本号是 1.6', any('1.6' in l for l in version()), version())
 
 ws.close()
 print('\n失败项：' + (', '.join(FAIL) if FAIL else '无'))

@@ -80,7 +80,7 @@ SNAP = """() => {
 MAKE = """() => {
     window.Store.reset();
     const ids = window.Dict.wordsInUnit(window.Dict.unitsOfGroup(0)[0].ui).slice(0, 4).map(w => w[0]);
-    ids.forEach(i => window.Store.review(i, 2));
+    ids.forEach(i => window.Store.mark(i));
     window.Store.toggleFav(ids[0], 'b1');
     window.Store.toggleFav(ids[1], 'b2');
     window.Store.set({perPage: 30});
@@ -120,7 +120,7 @@ restored = ev(ws, """() => {
     return r.ok ? window.Store.importObj(JSON.parse(r.data)) : r;
 }""".replace('ARG', json.dumps(name)))
 print('恢复:', json.dumps(restored, ensure_ascii=False))
-check('清空后能恢复', empty['revWords'] == 0 and restored.get('learned') == 4, restored)
+check('清空后能恢复', empty['revWords'] == 0 and restored.get('flagged') == 4, restored)
 check('收藏也回来', restored.get('favTimes') == 2, restored)
 
 # ---------- D. 复制到剪贴板（跨卸载通道）----------
@@ -156,7 +156,7 @@ check('剪贴板跨重装还在', pasted['len'] > 100, pasted)
 if pasted['len'] > 100:
     back = ev(ws, """() => window.Store.importObj(JSON.parse(window.AndroidBackup.paste()))""")
     print('从剪贴板恢复:', json.dumps(back, ensure_ascii=False))
-    check('卸载重装后数据恢复', back.get('learned') == 4 and back.get('favTimes') == 2, back)
+    check('卸载重装后数据恢复', back.get('flagged') == 4 and back.get('favTimes') == 2, back)
     check('设置也恢复', ev(ws, SNAP)['perPage'] == 30, ev(ws, SNAP))
     ws.close()
     ws = start()

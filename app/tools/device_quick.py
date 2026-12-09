@@ -102,9 +102,9 @@ after = ev("""() => ({
 print('点一下:', json.dumps(after, ensure_ascii=False))
 check('触摸命中按钮', after['quickOn'], after['quickOn'])
 check('没有展开', not after['open'], after['open'])
-check('进度数字热更新', after['learned'] == str(int(state['learned']) + 1), after['counts'])
+check('已学 −1', after['learned'] == str(int(state['learned']) - 1), after['counts'])
 check('进度条热更新', after['barPx'] > 0 and after['bar'] != state['bar'], (after['bar'], after['barPx']))
-check('记录已写入', '"s":2' in (after['rev'] or ''), after['rev'])
+check('生词记录已写入', after['rev'] is not None and '"s":0' in (after['rev'] or ''), after['rev'])
 
 # 再点一次撤销
 ws.call('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': box['x'], 'y': box['y']}]})
@@ -115,7 +115,7 @@ undo = ev("""() => ({learned: document.querySelector('.hd-meta .counts b').textC
     quickOn: document.querySelector('.wq-dot').classList.contains('on'),
     rev: window.Store.revOf(+document.querySelector('.wrow').dataset.idx)})""")
 print('再点一下:', json.dumps(undo, ensure_ascii=False))
-check('可以撤销', undo['learned'] == state['learned'] and not undo['quickOn'] and undo['rev'] is None, undo)
+check('再点恢复已学', undo['learned'] == state['learned'] and not undo['quickOn'] and undo['rev'] is None, undo)
 
 # 右下角「展开」：位置、尺寸、真机点一下能展开且不算学会
 geo = ev("""() => {
@@ -140,7 +140,7 @@ op = ev("""() => ({open: document.querySelector('.wrow').classList.contains('ope
 print('点展开:', json.dumps(op, ensure_ascii=False))
 check('真机点开详情', op['open'] and op['detailH'] > 60, (op['open'], op['detailH']))
 check('按钮变「收起」', op['chip'] == '收起', op['chip'])
-check('展开不改变学习状态', op['learned'] == state['learned'], op['learned'])
+check('展开不改变已学数', op['learned'] == state['learned'], op['learned'])
 
 # 收起，别影响后面的连点（重新取坐标，顺便验证按钮没跑位）
 geo2 = ev("""() => { const c = document.querySelector('.wrow .wexp').getBoundingClientRect();
@@ -152,7 +152,7 @@ ws.call('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
 time.sleep(0.9)
 check('再点收起', not ev("""() => document.querySelector('.wrow').classList.contains('open')"""), 'open')
 
-# 连点 5 行，进度应等于 5（每行先滚到视野中间，避免点到被底栏挡住的半截行）
+# 连点 5 行：已学应减 5（每行先滚到视野中间，避免点到被底栏挡住的半截行）
 for i in range(5):
     b = ev("""() => { const rows = document.querySelectorAll('.wrow');
         rows[%d].scrollIntoView({block: 'center'});
@@ -169,7 +169,8 @@ for i in range(5):
 five = ev("""() => ({learned: document.querySelector('.hd-meta .counts b').textContent,
     on: [...document.querySelectorAll('.wq-dot')].filter(b => b.classList.contains('on')).length})""")
 print('连点 5 行:', json.dumps(five, ensure_ascii=False))
-check('连续标记计数正确', five['learned'] == '5' and five['on'] == 5, five)
+check('连点 5 行 → 已学 −5、5 个实心',
+      int(five['learned']) == int(state['learned']) - 5 and five['on'] == 5, five)
 
 # 重启后保持
 sh('shell', 'am', 'force-stop', 'com.beidanci.app')
@@ -181,7 +182,8 @@ ws = conn()
 persist = ev("""() => ({learned: document.querySelector('.hd-meta .counts b').textContent,
     on: [...document.querySelectorAll('.wq-dot')].filter(b => b.classList.contains('on')).length})""")
 print('重启后:', json.dumps(persist, ensure_ascii=False))
-check('重启后进度保持', persist['learned'] == '5' and persist['on'] == 5, persist)
+check('重启后标记保持',
+      int(persist['learned']) == int(state['learned']) - 5 and persist['on'] == 5, persist)
 
 ws.close()
 print('\n失败项：' + (', '.join(FAIL) if FAIL else '无'))
